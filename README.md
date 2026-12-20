@@ -4,7 +4,7 @@ Bengan is a voice-first personal assistant I built for my own everyday life as a
 
 The code, comments and UI are in Swedish, because it is built for me. This README explains it in English.
 
-> Built by me with AI assistance (Claude Code) as a pair programmer. I made the design, security and product decisions, and I can explain every part of the system.
+> Built with AI assistance: much of the code was written together with Claude Code. My part has been the idea, what each feature should do, and the decisions on design, privacy and security, such as what may be sent to the AI and what needs my approval. I am still learning the parts of the code I did not write myself.
 
 ## What it does
 
