@@ -1,0 +1,1678 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<style>html { touch-action: manipulation; }</style><script>document.addEventListener('gesturestart', e => e.preventDefault());</script>   <!-- ingen zoom i mobilappen (nyp eller dubbeltryck) -->
+<title>Bengan</title>
+<!-- Som en app på hemskärmen i mobilen (se interfaces/mobil.py) -->
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/ikon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bengan">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#F3EEE6">
+<style>
+    /* Färgerna för hela appen. Mat och Studiecoach använder samma (se mat.html, studier.html). */
+    :root {
+        --bg: #F3EEE6; --paper: #FBF8F2; --white: #FFFFFF; --line: #E4DCCF; --line-strong: #D3C7B6;
+        --ink: #2A2420; --muted: #786C60; --faint: #A89C8E;
+        --accent: #C96442; --accent-soft: #F4E1D7; --accent-ink: #9E4527; --accent-line: #E8C3B2;
+        --sage: #5E7D63; --sage-soft: #E3EBDF;
+        --amber: #B7832F; --amber-soft: #F5EAD3;
+        --serif: "Iowan Old Style", "Palatino", Georgia, serif;
+        --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+                 font-family: var(--sans); font-size: 15px; -webkit-font-smoothing: antialiased; }
+    button { font: inherit; cursor: pointer; color: inherit; }
+    h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -0.01em; }
+    .app { display: grid; grid-template-columns: 210px 1fr; height: 100vh; }
+
+    /* ---------- Sidomeny ---------- */
+    nav { background: #F7F2EA; border-right: 1px solid var(--line); padding: 18px 12px;
+          display: flex; flex-direction: column; gap: 2px; }
+    nav .brand { font-family: var(--serif); font-size: 21px; padding: 0 10px 18px; display: flex;
+                 align-items: center; gap: 10px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent);
+           box-shadow: 0 0 0 4px var(--accent-soft); }
+    nav button { background: none; border: none; text-align: left; padding: 8px 10px; border-radius: 8px;
+                 display: flex; justify-content: space-between; align-items: center; color: var(--ink); }
+    nav button:hover { background: var(--paper); }
+    nav button.active { background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; }
+    nav .soon { font-size: 11px; color: var(--faint); font-weight: 400; }
+    nav .spacer { flex: 1; }
+
+    main { display: flex; flex-direction: column; min-width: 0; height: 100vh; background: var(--paper); }
+    .view { display: none; flex: 1; min-height: 0; }
+    .view.active { display: flex; flex-direction: column; }
+
+    /* ---------- Chatt: samtalet till vänster, hjärnan och dagen till höger ---------- */
+    #view-chat.active { display: grid; grid-template-columns: 1fr 370px; }
+    .chat { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+    #messages { flex: 1; overflow-y: auto; padding: 26px max(24px, calc(50% - 360px)); display: flex;
+                flex-direction: column; gap: 14px; }
+    .msg-user { align-self: flex-end; background: var(--ink); color: var(--paper); padding: 9px 14px;
+                border-radius: 14px 14px 4px 14px; max-width: 75%; white-space: pre-wrap; }
+    .msg-jarvis { align-self: flex-start; background: var(--white); border: 1px solid var(--line);
+                  border-radius: 14px; padding: 12px 16px; max-width: 88%; line-height: 1.55; white-space: pre-wrap; }
+    .msg-jarvis.thinking { color: var(--muted); font-style: italic; border-style: dashed; background: none; }
+    .msg-jarvis.error { border-color: var(--accent-line); background: #FDF4EF; }
+    .tags { display: flex; gap: 6px; margin-bottom: 6px; white-space: normal; }
+    .pill { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); }
+    .pill.sage { background: var(--sage-soft); color: var(--sage); }
+    .pill.amber { background: var(--amber-soft); color: var(--amber); }
+    .pill.grey { background: var(--bg); color: var(--muted); }
+    .trace { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 10px; padding-top: 9px;
+             border-top: 1px dashed var(--line); font-size: 12px; color: var(--muted); white-space: normal; }
+    .trace i { font-style: normal; color: var(--faint); }
+    .trace span { padding: 1px 7px; border-radius: 6px; background: var(--bg); }
+    .trace span.cloud { background: var(--amber-soft); color: var(--amber); }
+    .trace span.read { background: var(--sage-soft); color: var(--sage); }
+    .trace span.change { background: var(--accent-soft); color: var(--accent-ink); }
+    .trace .link { margin-left: auto; background: none; border: none; color: var(--accent-ink); font-size: 12px; padding: 0; }
+    .trace .link:hover { text-decoration: underline; }
+
+    .pending { align-self: flex-start; border: 1px solid var(--accent-line); background: #FDF4EF;
+               border-radius: 14px; padding: 12px 16px; max-width: 88%; }
+    .pending .who { font-size: 12px; color: var(--accent-ink); margin-bottom: 4px; }
+    .pending .actions { display: flex; gap: 8px; margin-top: 10px; }
+    .btn { border-radius: 8px; padding: 6px 14px; border: 1px solid var(--line-strong); background: var(--paper); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn:hover { filter: brightness(0.97); }
+
+    .welcome { color: var(--muted); text-align: center; margin: auto; max-width: 420px; line-height: 1.6; }
+    .welcome h1 { color: var(--ink); font-size: 28px; margin: 0 0 6px; }
+
+    .composer { padding: 10px max(24px, calc(50% - 360px)) 18px; }
+    .quick { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .quick button { background: var(--white); border: 1px solid var(--line); color: var(--muted);
+                    border-radius: 999px; padding: 5px 12px; font-size: 13px; }
+    .quick button:hover { border-color: var(--accent); color: var(--ink); }
+    .input-row { display: flex; gap: 8px; align-items: flex-end; background: var(--white);
+                 border: 1px solid var(--line-strong); border-radius: 14px; padding: 8px 8px 8px 14px; }
+    .input-row:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    textarea { flex: 1; background: none; border: none; color: var(--ink); resize: none; outline: none;
+               font: inherit; max-height: 160px; padding: 7px 0; }
+    .round { width: 38px; height: 38px; border-radius: 50%; border: none; display: flex;
+             align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+    #mic { background: var(--accent-soft); color: var(--accent-ink); }
+    #mic.recording { background: var(--accent); color: #fff; animation: pulse 1.2s infinite; }
+    #send { background: var(--accent); color: #fff; }
+    @keyframes pulse { 50% { opacity: 0.6; } }
+    .hint { font-size: 12px; color: var(--faint); margin-top: 6px; text-align: center; }
+
+    /* ---------- Högerspalten: hjärnan och dagen ---------- */
+    .side { border-left: 1px solid var(--line); background: #F7F2EA; overflow-y: auto; padding: 18px 16px;
+            display: flex; flex-direction: column; gap: 14px; }
+    .side h2 { font-size: 17px; margin: 0; }
+    .side .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    #brain { width: 100%; height: auto; display: block; }
+    .neuron { fill: var(--line-strong); transition: fill .4s; }
+    .neuron.lit { fill: var(--accent); }
+    .syn { stroke: var(--line-strong); stroke-width: .8; opacity: .7; transition: stroke .4s; }
+    .syn.lit { stroke: var(--accent); opacity: 1; }
+    .region-label { font-family: var(--mono); font-size: 15px; letter-spacing: .04em; fill: var(--muted); text-anchor: middle; transition: fill .4s; }
+    .region-label.lit { fill: var(--accent-ink); font-weight: 600; }
+    .region-label.off { fill: var(--faint); font-style: italic; }
+    .core { fill: var(--paper); stroke: var(--accent); stroke-width: 1.5; }
+    .core.busy { animation: breathe 1.2s ease-in-out infinite; }
+    @keyframes breathe { 50% { stroke-width: 6; stroke-opacity: .45; } }
+    .cloud-node { fill: var(--white); stroke: var(--line-strong); transition: fill .4s, stroke .4s; }
+    .cloud-node.lit { fill: var(--amber-soft); stroke: var(--amber); }
+    .thoughts { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--line);
+                display: flex; flex-direction: column; gap: 9px; font-size: 13px; }
+    .thoughts li { position: relative; animation: fadein .35s ease; }
+    .thoughts li::before { content: ""; position: absolute; left: -20px; top: 4px; width: 10px; height: 10px;
+                           border-radius: 50%; background: var(--paper); border: 2px solid var(--accent); }
+    .thoughts li.done::before { background: var(--accent); }
+    .thoughts .pill { margin-left: 4px; font-size: 11px; }
+    .thoughts .empty { color: var(--faint); font-style: italic; }
+    .thoughts .empty::before { display: none; }
+    @keyframes fadein { from { opacity: 0; transform: translateY(4px); } }
+
+    .card { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+    .card .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 2px; }
+    .card .big { font-family: var(--serif); font-size: 22px; }
+    .card .big small { font-family: var(--sans); font-size: 13px; color: var(--muted); }
+    .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 8px; }
+    .bar div { height: 100%; background: var(--accent); width: 0; transition: width .5s; }
+    .course-row { display: flex; justify-content: space-between; align-items: center; padding: 3px 0; font-size: 14px; }
+    .card.clickable { cursor: pointer; }
+    .card.clickable:hover { border-color: var(--line-strong); }
+
+    /* ---------- Flöde ---------- */
+    .page { padding: 30px max(24px, calc(50% - 520px)); overflow-y: auto; }
+    .page h2 { margin: 0 0 4px; font-size: 26px; }
+    .muted { color: var(--muted); }
+    .flow-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0 10px; }
+    .flow-head select { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line-strong);
+                        background: var(--white); color: var(--ink); max-width: 100%; }
+    .flow-box { background: var(--white); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+    #flow-svg { width: 100%; height: auto; display: block; }
+    #flow-svg text { font-family: var(--sans); }
+    .lane { transition: opacity .3s; }
+    .lane.dim { opacity: .25; }
+    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-top: 12px; }
+    .step { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font-size: 13px;
+            border-top: 3px solid var(--c, var(--line)); }
+    .step b { display: block; font-size: 12px; color: var(--muted); font-weight: 500; margin-bottom: 2px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 14px; font-size: 13px; color: var(--muted); }
+    .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px;
+                           margin-right: 6px; vertical-align: -1px; background: var(--c); }
+
+    /* ---------- Övriga sidor ---------- */
+    iframe { flex: 1; border: none; width: 100%; background: var(--paper); transition: opacity .2s ease-out; }
+    iframe[hidden] { display: none; }
+    /* Hälsa: Mat och Träning som en segmentkontroll överst, som på iPhone */
+    .subtabs { display: flex; justify-content: center; background: var(--paper); padding: 10px 16px 4px; flex: none; }
+    .subtabs { --seg: rgba(120,90,60,.09); }
+    .subtabs button { border: 0; background: var(--seg); font: 600 13.5px -apple-system, system-ui, sans-serif; color: #786C60;
+                      padding: 6px 22px; cursor: pointer; transition: transform .12s; }
+    .subtabs button:first-child { border-radius: 9px 0 0 9px; padding-left: 26px; }
+    .subtabs button:last-child { border-radius: 0 9px 9px 0; padding-right: 26px; }
+    .subtabs button:active { transform: scale(.96); }
+    .subtabs button[aria-selected="true"] { background: #fff; color: #2A2420; box-shadow: 0 1px 3px rgba(60,40,20,.14); border-radius: 8px; }
+    iframe.loading { opacity: 0; transition: none; }   /* första laddningen tonas in i stället för att blinka */
+    .page .card { margin-bottom: 14px; line-height: 1.6; white-space: pre-wrap; }
+    .log-row { font-size: 13px; border-bottom: 1px solid var(--line); padding: 8px 0;
+               display: grid; grid-template-columns: 150px 170px 1fr; gap: 10px; }
+    .log-row .time { color: var(--faint); font-family: ui-monospace, monospace; }
+    .log-row .kind { color: var(--accent-ink); }
+
+    /* ---------- HUD: djup, metallkanter och glöd (samma färger) ---------- */
+    :root {
+        --mono: "SF Mono", ui-monospace, Menlo, monospace;
+        --chrome: linear-gradient(135deg, #FFFFFF 0%, #D6C8B6 26%, #FFFDF8 46%, #B7A48D 70%, #F3EADD 100%);
+        --chrome-warm: linear-gradient(135deg, #FFFFFF 0%, #E8B49E 30%, #FFF6F1 50%, #C96442 75%, #F4D3C4 100%);
+        --panel: linear-gradient(180deg, rgba(255,255,255,.96), rgba(249,244,236,.92));
+        --depth: inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(120,90,60,.06),
+                 0 1px 2px rgba(60,40,20,.06), 0 12px 28px -12px rgba(60,40,20,.25);
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    main {
+        background:
+            radial-gradient(900px 420px at 50% -8%, rgba(255,255,255,.95), transparent 70%),
+            radial-gradient(circle at 1px 1px, rgba(120,100,80,.13) 1px, transparent 0) 0 0 / 22px 22px,
+            linear-gradient(180deg, #F7F1E8, #EEE5D8);
+    }
+
+    /* Sidomenyn */
+    nav { background: linear-gradient(180deg, #F8F3EC, #ECE3D6); border-right: 0; position: relative; z-index: 1;
+          box-shadow: inset -1px 0 0 #fff, 1px 0 0 #D8CBBA, 6px 0 20px -10px rgba(60,40,20,.25); }
+    nav .brand { font-size: 22px; letter-spacing: .02em; }
+    .dot { background: radial-gradient(circle at 35% 30%, #F2A98C, #C96442 60%, #8E3C22);
+           box-shadow: 0 0 0 3px #fff, 0 0 0 4px #CDBFAE, 0 0 12px 3px rgba(201,100,66,.45); }
+    nav button { justify-content: flex-start; gap: 10px; position: relative; color: #4A4038; border: 1px solid transparent; }
+    nav .ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6;
+              stroke-linecap: round; stroke-linejoin: round; opacity: .7; flex-shrink: 0; }
+    nav .soon { margin-left: auto; font-family: var(--mono); }
+    nav button.active { background: var(--panel) padding-box, var(--chrome) border-box; box-shadow: var(--depth); color: var(--ink); }
+    nav button.active .ic { color: var(--accent); opacity: 1; filter: drop-shadow(0 0 4px rgba(201,100,66,.55)); }
+    nav button.active::before { content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 3px;
+                                border-radius: 0 3px 3px 0; background: var(--accent); box-shadow: 0 0 10px 1px rgba(201,100,66,.6); }
+
+    /* Paneler med metallkant och djup */
+    .msg-jarvis, .card, .input-row, .flow-box, .brain-frame, .quick button, .btn:not(.primary), .step, .hud-chip {
+        border: 1px solid transparent;
+        background: var(--panel) padding-box, var(--chrome) border-box;
+        box-shadow: var(--depth);
+    }
+    .msg-jarvis.thinking { background: rgba(255,255,255,.45); box-shadow: none; border: 1px dashed var(--line-strong); }
+    .msg-jarvis.error, .pending {
+        border: 1px solid transparent;
+        background: linear-gradient(180deg, #FFF9F5, #FBEDE5) padding-box, var(--chrome-warm) border-box;
+        box-shadow: var(--depth), 0 0 22px -6px rgba(201,100,66,.35);
+    }
+    .msg-user { background: linear-gradient(180deg, #40362F, #211B17);
+                box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 8px 18px -8px rgba(30,20,10,.55); }
+    .input-row { border-radius: 16px; }
+    .input-row:focus-within { border-color: transparent;
+                              box-shadow: var(--depth), 0 0 0 3px var(--accent-soft), 0 0 22px -4px rgba(201,100,66,.4); }
+    .quick button:hover { color: var(--accent-ink); box-shadow: var(--depth), 0 0 12px -2px rgba(201,100,66,.35); }
+
+    /* Runda knappar som ser ut som riktiga knappar */
+    .btn.primary, #send {
+        background: radial-gradient(circle at 35% 25%, #EE9C7C, #C96442 55%, #9E4527); border: 0; color: #fff;
+        box-shadow: inset 0 1px 1px rgba(255,255,255,.55), inset 0 -2px 3px rgba(80,25,10,.25), 0 4px 14px -2px rgba(201,100,66,.55);
+    }
+    #send, #mic { width: 40px; height: 40px; }
+    #mic { background: radial-gradient(circle at 35% 25%, #FFFFFF, #EFE6DA 60%, #D6C8B6); color: var(--accent); font-size: 13px;
+           box-shadow: inset 0 1px 1px #fff, 0 0 0 1px #CDBFAE, 0 3px 8px -2px rgba(60,40,20,.3); }
+    #mic.recording { background: radial-gradient(circle at 35% 25%, #EE9C7C, #C96442 60%, #9E4527); color: #fff;
+                     animation: ripple 1.4s infinite; }
+    @keyframes ripple { 0% { box-shadow: 0 0 0 0 rgba(201,100,66,.55); } 100% { box-shadow: 0 0 0 16px rgba(201,100,66,0); } }
+
+    /* Överst i chatten: status, klocka och Gemini-lampa */
+    .hud-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 12px 24px 12px;
+               border-bottom: 1px solid #D8CBBA; box-shadow: 0 1px 0 #fff; position: relative;
+               background: linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,0)); }
+    .hud-bar::after { content: ""; position: absolute; left: 24px; right: 24px; bottom: -6px; height: 5px; opacity: .8;
+                      background: repeating-linear-gradient(90deg, #CDBFAE 0 1px, transparent 1px 12px); }
+    .clock { text-align: center; font-family: var(--mono); }
+    #clock-time { font-size: 26px; font-weight: 600; letter-spacing: .08em; line-height: 1; text-shadow: 0 1px 0 #fff; }
+    #clock-date { font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+    .hud-chip { justify-self: start; display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11px;
+                letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 5px 11px; border-radius: 999px; }
+    .hud-chip.right { justify-self: end; }
+    .led { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); box-shadow: inset 0 1px 1px rgba(0,0,0,.15); }
+    .led.on { background: var(--sage); box-shadow: 0 0 0 2px rgba(94,125,99,.2), 0 0 8px rgba(94,125,99,.85); }
+    .led.busy { background: var(--accent); box-shadow: 0 0 0 2px rgba(201,100,66,.2), 0 0 10px rgba(201,100,66,.9); animation: pulse .8s infinite; }
+    .led.amber { background: var(--amber); box-shadow: 0 0 0 2px rgba(183,131,47,.2), 0 0 10px rgba(183,131,47,.9); }
+
+    /* Högerspalten */
+    .side { background: linear-gradient(180deg, rgba(250,246,240,.92), rgba(238,230,218,.92)); border-left: 0;
+            box-shadow: inset 1px 0 0 #fff, -1px 0 0 #D8CBBA, -8px 0 24px -14px rgba(60,40,20,.3); }
+    .hud-label { font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase;
+                 color: var(--accent-ink); display: flex; align-items: center; gap: 8px; }
+    .hud-label::before { content: ""; width: 6px; height: 6px; background: var(--accent); transform: rotate(45deg);
+                         box-shadow: 0 0 6px rgba(201,100,66,.7); }
+    .hud-label::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--accent-line), transparent); }
+    .brain-frame { border-radius: 16px; padding: 12px 12px 4px; }
+    .brain-frame .sub { margin: 4px 0 0 14px; }
+    .brain-frame, .side .card, .flow-box { position: relative; }
+    .brain-frame::before, .side .card::before, .flow-box::before,
+    .brain-frame::after, .side .card::after, .flow-box::after {
+        content: ""; position: absolute; width: 14px; height: 14px; border: 0 solid var(--accent); pointer-events: none; opacity: .85;
+    }
+    .brain-frame::before, .side .card::before, .flow-box::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; border-top-left-radius: 12px; }
+    .brain-frame::after, .side .card::after, .flow-box::after { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; border-bottom-right-radius: 12px; }
+    .card .label { font-family: var(--mono); letter-spacing: .14em; }
+    .card .big { font-family: var(--mono); font-weight: 600; font-size: 20px; }
+    .thoughts li.done::before { box-shadow: 0 0 6px rgba(201,100,66,.6); }
+
+    /* Kalorimätaren */
+    .gauge-row { display: flex; align-items: center; gap: 14px; margin-top: 4px; }
+    .gauge { width: 84px; height: 84px; flex-shrink: 0; }
+    .g-track { fill: none; stroke: var(--line); stroke-width: 7; }
+    .g-ticks { fill: none; stroke: var(--line-strong); stroke-width: 3; stroke-dasharray: 1 5.15; }
+    .g-face { fill: url(#g-face); stroke: #E4DCCF; }
+    .g-val { fill: none; stroke: var(--accent); stroke-width: 7; stroke-linecap: round; transform: rotate(-90deg);
+             transform-origin: 50px 50px; transition: stroke-dashoffset .8s ease; filter: drop-shadow(0 0 3px rgba(201,100,66,.55)); }
+    .gauge text { font-family: var(--mono); font-size: 16px; font-weight: 600; text-anchor: middle; fill: var(--ink); }
+
+    /* Hjärnan */
+    .neuron.lit { filter: url(#glow); }
+    .core { fill: url(#core-grad); stroke: url(#chrome-grad); stroke-width: 3; }
+    .ring { fill: none; stroke: var(--accent); transform-box: fill-box; transform-origin: center; }
+    /* Ringarna står still (långsamma snurr i bakgrunden stör, enligt apple-design). Svepet visar att Bengan tänker. */
+    .ring-a { stroke-width: 1.5; stroke-dasharray: 3 7; opacity: .6; transition: opacity .4s; }
+    .ring-b { stroke-width: 1; stroke-dasharray: 40 12 4 12; opacity: .4; }
+    .sweep { fill: url(#sweep-grad); opacity: 0; transform-box: view-box; transform-origin: 300px 238px; transition: opacity .4s; }
+    #brain.busy .sweep { opacity: 1; animation: spin 2.4s linear infinite; }
+    #brain.busy .ring-a { opacity: 1; }
+    .cloud-node { fill: url(#brain-grad); stroke: url(#chrome-grad); stroke-width: 2; }
+    .cloud-node.lit { fill: var(--amber-soft); stroke: var(--amber); filter: url(#glow); }
+
+    /* Chatten (gömd): panelerna som frostat glas */
+    #view-chat {
+        --panel: linear-gradient(180deg, rgba(255,255,255,.74), rgba(250,245,238,.6));
+    }
+    #view-chat .msg-jarvis, #view-chat .card, #view-chat .input-row, #view-chat .brain-frame,
+    #view-chat .quick button, #view-chat .hud-chip, #view-chat .pending, #view-chat .welcome {
+        -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3);
+    }
+    #view-chat .welcome { border: 1px solid transparent; border-radius: 18px; padding: 22px 30px; color: #5A4F45;
+                          background: var(--panel) padding-box, var(--chrome) border-box; box-shadow: var(--depth); }
+    #view-chat .hud-bar { background: linear-gradient(180deg, rgba(255,255,255,.6), rgba(255,255,255,.2));
+                          -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+    #view-chat .side { background: rgba(250,246,240,.38); -webkit-backdrop-filter: blur(18px) saturate(1.2);
+                       backdrop-filter: blur(18px) saturate(1.2); }
+    #view-chat .hint { color: #4A4038; text-shadow: 0 1px 0 rgba(255,255,255,.7); }
+    #view-chat .msg-jarvis.thinking { background: rgba(255,255,255,.55); }
+    #view-chat .thoughts .empty, #view-chat .side .sub { color: #5A4F45; }
+
+    /* ---------- Flytande: panelerna svävar över en lugn, varm yta (ingen bild, ingen rörelse) ---------- */
+    .app { position: relative; gap: 14px; padding: 14px; grid-template-columns: 220px 1fr;
+           background: linear-gradient(180deg, #F6F1E9, #EEE6DA); }
+    .app > * { position: relative; z-index: 1; }
+
+    nav { border-radius: 20px; border: 1px solid transparent; box-shadow: var(--depth);
+          background: linear-gradient(180deg, rgba(255,255,255,.62), rgba(246,240,232,.5)) padding-box, var(--chrome) border-box;
+          -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3); }
+    main { background: none; height: auto; min-height: 0; }
+
+    /* Startsidan: inga hela väggar, bara svävande glas */
+    #view-chat { background: none; gap: 14px; }
+    #view-chat .side { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0 2px 4px; }
+    #view-chat .hud-bar { margin: 0 auto 6px; width: min(600px, calc(100% - 32px)); border-radius: 999px; padding: 8px 10px;
+                          border: 1px solid transparent; box-shadow: var(--depth);
+                          background: var(--panel) padding-box, var(--chrome) border-box; }
+    #view-chat .hud-bar::after { left: 50px; right: 50px; bottom: -10px; }
+    #view-chat .hud-chip { box-shadow: none; }
+    #view-chat .brain-frame { padding-bottom: 14px; }
+    #view-chat .brain-frame .thoughts { margin: 4px 6px 0 10px; }
+    #view-chat .side-head, #view-chat .hint {
+        border: 1px solid transparent; border-radius: 12px; padding: 8px 12px; box-shadow: var(--depth);
+        background: var(--panel) padding-box, var(--chrome) border-box;
+        -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    }
+    #view-chat .hint { width: fit-content; margin: 8px auto 0; padding: 4px 12px; border-radius: 999px; text-shadow: none; }
+
+    /* De andra sidorna (Mat, Ekonomi …) ligger på en egen glasskiva */
+    .view.active:not(#view-chat) { border-radius: 20px; overflow: hidden; border: 1px solid transparent; box-shadow: var(--depth);
+        background: linear-gradient(rgba(251,248,242,.92), rgba(251,248,242,.92)) padding-box, var(--chrome) border-box; }
+
+    /* Siktet bakom chatten */
+    .chat { position: relative; }
+    .chat > *:not(.reticle) { position: relative; z-index: 1; }
+    .reticle { position: absolute; left: 50%; top: 46%; width: min(560px, 80%); aspect-ratio: 1; transform: translate(-50%, -50%);
+               z-index: 0; pointer-events: none; opacity: .75; }
+    .reticle * { fill: none; transform-box: view-box; transform-origin: 200px 200px; }
+    .reticle .r1 { stroke: #fff; stroke-width: 1.2; stroke-dasharray: 2 6; opacity: .9; }
+    .reticle .r2 { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 60 20 6 20; opacity: .5; transition: opacity .4s; }
+    .reticle .r3 { stroke: #fff; stroke-width: 6; stroke-dasharray: 1 9; opacity: .55; }
+    .reticle .r4 { stroke: var(--accent); stroke-width: 1; opacity: .45; }
+    .reticle .cross { stroke: #fff; stroke-width: 1; opacity: .6; }
+    .chat.busy .reticle .r2 { opacity: .9; }
+
+    /* ---------- Apple-detaljer (reglerna i .claude/skills/apple-design) ---------- */
+    :root {
+        /* Fjädrar som Apples: utan studs (dämpning 1.0) och med lite studs (0.8, bara efter en rörelse med fart) */
+        --spring: linear(0, 0.057, 0.174, 0.312, 0.444, 0.559, 0.658, 0.738, 0.800, 0.850, 0.888, 0.916, 0.938,
+                         0.954, 0.966, 0.975, 0.982, 0.987, 0.991, 0.993, 0.995, 0.996, 0.997, 0.998, 1);
+        --spring-time: .5s;
+        /* Apples egna typsnitt först: SF Pro och New York */
+        --sans: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", sans-serif;
+        --serif: ui-serif, "New York", "Iowan Old Style", "Palatino", Georgia, serif;
+        --on-glass: #4A4038;   /* text på glas: mörkare än vanlig grå så att den syns mot bilden */
+    }
+
+    /* 2. Typografi: tätare stora rubriker, luftigare brödtext, siffror som står still */
+    html, body { line-height: 1.45; font-variant-numeric: tabular-nums; }
+    .welcome h1 { font-size: 30px; line-height: 1.1; letter-spacing: -0.022em; }
+    .page h2 { letter-spacing: -0.018em; line-height: 1.15; }
+    .side h2, nav .brand { letter-spacing: -0.01em; }
+    /* Etiketter i Apples stil (SF, halvfet, lite spärrad) i stället för monotypsnitt; siffror och klockan behåller det */
+    .hud-label, .hud-chip, .card .label, #clock-date {
+        font-family: var(--sans); font-weight: 600; letter-spacing: .06em; }
+    .hud-label { font-size: 11.5px; }
+    .hud-chip { font-size: 11px; }
+
+    /* 1. Knappar som svarar direkt när de trycks ner, och fjädrar tillbaka när de släpps */
+    button, .card.clickable {
+        transition: transform var(--spring-time) var(--spring), background-color .15s, color .15s,
+                    box-shadow .2s, border-color .15s, filter .15s;
+        -webkit-tap-highlight-color: transparent;
+    }
+    button:active:not(:disabled), .card.clickable:active { transform: scale(.97); transition-duration: 80ms; }
+    .round:active:not(:disabled) { transform: scale(.92); }
+    nav button:active { transform: scale(.98); }
+    .trace .link:active { transform: none; opacity: .6; }
+
+    /* 3. Glas: stora ytor är tjockare (mer oskärpa, djupare skugga) än små */
+    nav, .view.active:not(#view-chat) {
+        -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
+        box-shadow: var(--depth), 0 24px 48px -24px rgba(60,40,20,.35);
+    }
+    #view-chat .msg-jarvis, #view-chat .input-row, #view-chat .brain-frame, #view-chat .card,
+    #view-chat .pending, #view-chat .welcome {
+        -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%);
+    }
+    #view-chat .welcome { box-shadow: var(--depth), 0 20px 40px -20px rgba(60,40,20,.35); }
+    #view-chat .quick button, #view-chat .hint, #view-chat .side-head {
+        -webkit-backdrop-filter: blur(12px) saturate(160%); backdrop-filter: blur(12px) saturate(160%);
+    }
+    /* Aldrig glas på glas: lamporna sitter redan på den glasade raden överst */
+    #view-chat .hud-chip { -webkit-backdrop-filter: none; backdrop-filter: none; background: none; border-color: transparent; }
+    /* Text på glaset: mörkare och lite tyngre, inte blek grå */
+    #view-chat .welcome, #view-chat .side .sub, #view-chat .thoughts, #view-chat .quick button,
+    #view-chat .hint, #view-chat .hud-chip, #view-chat #clock-date { color: var(--on-glass); }
+    #view-chat .quick button, #view-chat .hint, #view-chat .side .sub { font-weight: 500; letter-spacing: .005em; }
+    nav button { color: #3F362F; font-weight: 500; }
+
+    /* 5. Saker kommer in med en fjäder, från det håll de hör till */
+    @keyframes enter-up   { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+    @keyframes enter-view { from { opacity: 0; transform: translateY(8px) scale(.99); } }
+    @keyframes materialize { from { opacity: 0; transform: scale(.96); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); } }
+    .view.active { animation: enter-view var(--spring-time) var(--spring); }
+    #messages > .msg-user { animation: enter-up var(--spring-time) var(--spring); transform-origin: 100% 100%; }
+    #messages > .msg-jarvis:not(.thinking) { animation: enter-up var(--spring-time) var(--spring); transform-origin: 0 100%; }
+    #messages > .pending { animation: materialize var(--spring-time) var(--spring); transform-origin: 0 0; }
+    #view-chat .welcome { animation: materialize .6s var(--spring); }
+
+    /* "Minska rörelse": inga pulser, svep eller förflyttningar – bara mjuka toningar */
+    @media (prefers-reduced-motion: reduce) {
+        .led.busy, #mic.recording, .core.busy, #brain.busy .sweep { animation: none; }
+        @keyframes enter-up    { from { opacity: 0; } }
+        @keyframes enter-view  { from { opacity: 0; } }
+        @keyframes materialize { from { opacity: 0; } }
+        button:active:not(:disabled), .card.clickable:active { transform: none; filter: brightness(.94); }
+    }
+    /* 4. "Minska genomskinlighet": glaset blir fast, bilden syns bara i kanterna */
+    @media (prefers-reduced-transparency: reduce) {
+        :root, #view-chat { --panel: linear-gradient(180deg, #FFFFFF, #F8F3EC); }
+        * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+        nav { background: linear-gradient(180deg, #FBF8F2, #F1EADF) padding-box, var(--chrome) border-box; }
+        #view-chat .hud-chip { background: none; }
+    }
+    /* 4. "Öka kontrast": tydliga kanter och mörkare text */
+    @media (prefers-contrast: more) {
+        :root { --muted: #4F453C; --faint: #6E6358; --on-glass: #2A2420; --line: #9C8E7E; --line-strong: #7D6F60; }
+        :root, #view-chat { --panel: linear-gradient(180deg, rgba(255,255,255,.97), rgba(252,249,244,.95)); }
+        .msg-jarvis, .card, .input-row, .brain-frame, .quick button, .btn:not(.primary), .step, nav,
+        .pending, .welcome, .side-head, .hint, .hud-bar { border: 1px solid #6E6358 !important; background-clip: padding-box !important; }
+    }
+
+    @media (max-width: 1050px) {
+        #view-chat.active { grid-template-columns: 1fr; }
+        .side { display: none; }
+    }
+    /* ---------- Mobil: sidan på datorn och läget i mobilen ---------- */
+    .mobil-card { margin-bottom: 14px; white-space: normal !important; }
+    .pair-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .pair-row input { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--white); width: 140px; }
+    .pair-code { font-family: var(--mono); font-size: 28px; font-weight: 600; letter-spacing: .25em; }
+    .mobil-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+    .mobil-row:first-child { border-top: 0; }
+    .remote .mac-only { display: none !important; }
+    .phone-only { display: none !important; }
+    .more-list { display: grid; margin-top: 16px; background: var(--white); border-radius: 14px; overflow: hidden;
+                 box-shadow: 0 1px 2px rgba(60,40,20,.06); }
+    .more-list button { display: flex; align-items: center; gap: 14px; border: 0; background: none; text-align: left;
+                        padding: 14px 16px; font: inherit; color: inherit; cursor: pointer; transition: background .15s; }
+    .more-list button + button { border-top: 1px solid var(--line); }
+    .more-list button:active { background: var(--paper); }
+    .more-list .ic { width: 22px; height: 22px; flex: none; fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    .more-list span { display: grid; font-size: 16px; font-weight: 500; }
+    .more-list small { font-size: 13px; font-weight: 400; color: var(--muted, #786C60); }
+    .more-list button::after { content: "›"; margin-left: auto; color: var(--line-strong); font-size: 22px; }
+    nav .chat-off { display: none !important; }
+    .btn:disabled { opacity: .45; cursor: default; filter: saturate(.4); }
+    /* "Bengan sover": datorn svarar inte, mobilen visar senast sparade läget */
+    #sleep-banner { display: none; position: fixed; z-index: 20; left: 50%; transform: translateX(-50%);
+                    top: calc(10px + env(safe-area-inset-top)); padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 500;
+                    color: var(--ink); background: rgba(255,250,244,.82); border: 1px solid var(--accent-line); box-shadow: var(--depth);
+                    -webkit-backdrop-filter: blur(20px) saturate(170%); backdrop-filter: blur(20px) saturate(170%); white-space: nowrap; }
+    #sleep-banner.on { display: block; animation: materialize var(--spring-time) var(--spring); }
+
+    @media (max-width: 700px) {
+        /* Som en iPhone-app: innehållet överst, flikraden längst ner (glas, innehållet syns under) */
+        .app { display: flex; flex-direction: column; height: 100dvh; padding: 0; gap: 0; }
+        main { flex: 1; min-height: 0; height: auto; padding-top: env(safe-area-inset-top); }
+        nav { order: 2; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; gap: 0; border-radius: 0;
+              padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); border: 0; scrollbar-width: none;
+              border-top: 1px solid rgba(255,255,255,.6);
+              box-shadow: 0 -1px 0 rgba(120,90,60,.12), 0 -10px 24px -16px rgba(60,40,20,.3); }
+        nav::-webkit-scrollbar { display: none; }
+        nav .brand, nav .spacer, nav .soon { display: none; }
+        nav button { flex: 1 0 auto; min-width: 62px; flex-direction: column; justify-content: center; gap: 3px;
+                     padding: 6px 4px; font-size: 10.5px; font-weight: 500; border-radius: 10px; }
+        nav button.active { background: none; box-shadow: none; border-color: transparent; color: var(--accent-ink); font-weight: 600; }
+        nav button.active::before { display: none; }
+        nav .ic { width: 22px; height: 22px; }
+        nav .txt { font-size: 0; }   /* korta namn i flikraden: "Studier" i stället för "Studiecoach" */
+        nav .txt::after { content: attr(data-kort); font-size: 10.5px; }
+        nav button[data-view="mejl"] { display: none; }
+        nav .phone-only { display: flex !important; }
+        /* iPhone suddar ut innehållet närmast statusfältet: växeln Mat | Träning får mer luft ovanför */
+        .subtabs { padding-top: 22px; padding-bottom: 6px; }
+        nav button[data-view="ekonomi"], nav button[data-view="salja"], nav button[data-view="servern"],
+        nav button[data-view="mobil"], nav button[data-view="logg"] { display: none !important; }
+        .wide-only { display: none; }
+        .view.active:not(#view-chat) { border-radius: 0; border: 0; box-shadow: none; }
+        #messages { padding: 14px 14px; }
+        .composer { padding: 6px 12px 10px; }
+        .quick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+        .quick button { flex-shrink: 0; }
+        .reticle { width: 90%; }
+        #view-chat .hud-bar { margin-top: 8px; width: calc(100% - 24px); }
+        #view-chat .hint { display: none; }
+        .page { padding: 34px 16px 20px; }   /* luft överst, som på sidorna */
+        .log-row { grid-template-columns: 1fr; gap: 2px; }
+        textarea { font-size: 16px; }   /* annars zoomar Safari in när man skriver */
+    }
+</style>
+</head>
+<body>
+<div class="app">
+    <nav>
+        <div class="brand"><span class="dot"></span>Bengan</div>
+        <button data-view="idag" class="active"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg><span class="txt" data-kort="Idag">Idag</span></button>
+        <!-- Chatten och Flöde är gömda (används inte), men finns kvar: ta bort chat-off för att visa dem igen -->
+        <button data-view="chat" class="chat-off"><svg class="ic" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="txt" data-kort="Chatt">Prata med Bengan</span></button>
+        <button data-view="plan"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 14h2M13 14h2M9 17h2"/></svg><span class="txt" data-kort="Plan">Plan</span></button>
+        <button data-view="studiecoach"><svg class="ic" viewBox="0 0 24 24"><path d="M3 9l9-4 9 4-9 4z"/><path d="M7 11v5c3 2 7 2 10 0v-5"/></svg><span class="txt" data-kort="Studier">Studiecoach</span></button>
+        <!-- Hälsa = Mat och Träning i en flik (beslutat av mig november 2026: färre flikar i mobilen) -->
+        <button data-view="halsa"><svg class="ic" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span class="txt" data-kort="Hälsa">Hälsa</span></button>
+        <button data-view="ekonomi"><svg class="ic" viewBox="0 0 24 24"><path d="M5 19v-8M11 19V5M17 19v-5M3 19h18"/></svg><span class="txt" data-kort="Ekonomi">Ekonomi</span></button>
+        <button data-view="salja"><svg class="ic" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg><span class="txt" data-kort="Sälja">Sälja</span></button>
+        <button data-view="kalender"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span class="txt" data-kort="Kalender">Kalender</span></button>
+        <button data-view="servern"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/><path d="M8 7.5h.01M8 16.5h.01"/></svg><span class="txt" data-kort="Servern">Servern</span></button>
+        <!-- Mer (bara i mobilen): Ekonomi, Sälja och på Macen Mobil och Logg, så att flikraden får fem flikar -->
+        <button data-view="mer" class="phone-only"><svg class="ic" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/></svg><span class="txt" data-kort="Mer">Mer</span></button>
+        <button data-view="mejl"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 8l9 6 9-6"/></svg><span class="txt" data-kort="Mejl">Mejl </span><span class="soon">snart</span></button>
+        <div class="spacer"></div>
+        <button data-view="mobil" class="mac-only"><svg class="ic" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg><span class="txt" data-kort="Mobil">Mobil</span></button>
+        <button data-view="flode" class="chat-off"><svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 12c5 0 5-6 10-6M7 12c5 0 5 6 10 6"/></svg><span class="txt" data-kort="Flöde">Flöde</span></button>
+        <button data-view="logg" class="mac-only"><svg class="ic" viewBox="0 0 24 24"><path d="M6 4h12v16H6zM9 9h6M9 13h6M9 17h4"/></svg><span class="txt" data-kort="Logg">Logg</span></button>
+    </nav>
+
+    <main>
+        <!-- Chatt -->
+        <!-- Idag: startsidan (interfaces/idag.html, core/idag.py) -->
+        <section class="view active" id="view-idag">
+            <iframe id="idag-frame" title="Idag"></iframe>
+        </section>
+
+        <section class="view" id="view-chat">
+            <div class="chat">
+                <svg class="reticle" viewBox="0 0 400 400" aria-hidden="true">
+                    <circle class="r3" cx="200" cy="200" r="190"/>
+                    <circle class="r1" cx="200" cy="200" r="172"/>
+                    <circle class="r2" cx="200" cy="200" r="150"/>
+                    <circle class="r4" cx="200" cy="200" r="104"/>
+                    <path class="cross" d="M200 4 V60 M200 340 V396 M4 200 H60 M340 200 H396"/>
+                    <path class="r4" d="M150 60 A150 150 0 0 1 250 60 M150 340 A150 150 0 0 0 250 340"/>
+                </svg>
+                <header class="hud-bar">
+                    <div class="hud-chip"><span class="led on" id="status-led"></span><span id="status-text">Redo</span></div>
+                    <div class="clock"><div id="clock-time">--:--</div><div id="clock-date"></div></div>
+                    <div class="hud-chip right" title="Lyser när något skickas till Gemini">Gemini <span class="led" id="gemini-led"></span></div>
+                </header>
+                <div id="messages">
+                    <div class="welcome" id="welcome">
+                        <h1>God dag, sir.</h1>
+                        Skriv eller tryck på mikrofonen och prata.<span class="wide-only"> Till höger ser du hur Bengan tänker
+                        och vad den läser.</span>
+                    </div>
+                </div>
+                <div class="composer">
+                    <div class="quick">
+                        <button>Vad har jag idag?</button>
+                        <button>Hur ligger jag till?</button>
+                        <button>Hur mycket har jag ätit idag?</button>
+                        <button>Hur mycket har jag kvar den här månaden?</button>
+                        <button>Klarar jag sommaren?</button>
+                        <button>Har jag några okända köp?</button>
+                    </div>
+                    <div class="input-row">
+                        <textarea id="input" rows="1" placeholder="Fråga Bengan …"></textarea>
+                        <button class="round" id="mic" title="Tryck för att prata, tryck igen när du är klar">●</button>
+                        <button class="round" id="send" title="Skicka (Enter)">↑</button>
+                    </div>
+                    <div class="hint">Enter skickar · Shift+Enter ny rad · Bengan läser upp svaret när du har pratat</div>
+                </div>
+            </div>
+
+            <aside class="side">
+                <div class="brain-frame">
+                    <div class="hud-label">Så tänker Bengan</div>
+                    <div class="sub" id="think-sub">Väntar på en fråga</div>
+                    <svg id="brain" viewBox="0 0 600 470" aria-label="Bengans hjärna"></svg>
+                    <ul class="thoughts" id="thoughts"><li class="empty">Här visas varje steg när du frågar något.</li></ul>
+                </div>
+
+                <div class="side-head">
+                    <div class="hud-label">Idag</div>
+                    <div class="sub" id="today-date" style="margin-left:14px"></div>
+                </div>
+                <div class="card clickable" data-open="mat">
+                    <div class="label">Mat</div>
+                    <div class="gauge-row">
+                        <svg class="gauge" viewBox="0 0 100 100" aria-hidden="true">
+                            <defs><radialGradient id="g-face" cx="40%" cy="35%" r="70%">
+                                <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#F1E8DC"/></radialGradient></defs>
+                            <circle class="g-ticks" cx="50" cy="50" r="48"/>
+                            <circle class="g-track" cx="50" cy="50" r="40"/>
+                            <circle class="g-face" cx="50" cy="50" r="33"/>
+                            <circle class="g-val" id="kcal-ring" cx="50" cy="50" r="40" stroke-dasharray="251.3" stroke-dashoffset="251.3"/>
+                            <text x="50" y="56" id="kcal-pct">–</text>
+                        </svg>
+                        <div>
+                            <div class="big" id="kcal">–</div>
+                            <div class="sub" id="protein"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card clickable" data-open="studiecoach">
+                    <div class="label">Kurserna</div>
+                    <div id="courses" class="sub">Hämtar …</div>
+                    <div class="sub" id="next-up" style="margin-top:6px"></div>
+                </div>
+            </aside>
+        </section>
+
+        <!-- Ekonomi: dashboarden i samma fönster -->
+        <section class="view" id="view-ekonomi">
+            <iframe id="ekonomi-frame" title="Ekonomi"></iframe>
+        </section>
+
+        <!-- Kalender -->
+        <section class="view" id="view-salja">
+            <iframe id="salja-frame" title="Sälja"></iframe>
+        </section>
+        <section class="view" id="view-servern">
+            <iframe id="servern-frame" title="Servern"></iframe>
+        </section>
+        <section class="view" id="view-kalender">
+            <iframe id="kalender-frame" title="Kalender"></iframe>
+        </section>
+
+        <!-- Studiecoach och Mat i samma fönster -->
+        <section class="view" id="view-plan">
+            <iframe id="plan-frame" title="Plan"></iframe>
+        </section>
+        <section class="view" id="view-studiecoach">
+            <iframe id="studier-frame" title="Studiecoach"></iframe>
+        </section>
+        <section class="view" id="view-halsa">
+            <div class="subtabs" role="tablist">
+                <button role="tab" data-sub="mat" aria-selected="true">Mat</button>
+                <button role="tab" data-sub="traning" aria-selected="false">Träning</button>
+                <button role="tab" data-sub="kyl" aria-selected="false">Kyl</button>
+            </div>
+            <iframe id="mat-frame" title="Mat"></iframe>
+            <iframe id="traning-frame" title="Träning" hidden></iframe>
+            <iframe id="kyl-frame" title="Kyl" hidden></iframe>
+        </section>
+
+        <!-- Mer: det som inte får plats i mobilens flikrad -->
+        <section class="view" id="view-mer">
+            <div class="page">
+                <h2>Mer</h2>
+                <div class="more-list">
+                    <button data-open-view="ekonomi"><svg class="ic" viewBox="0 0 24 24"><path d="M5 19v-8M11 19V5M17 19v-5M3 19h18"/></svg><span>Ekonomi<small>Låst med PIN-kod i mobilen</small></span></button>
+                    <button data-open-view="salja"><svg class="ic" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg><span>Sälja<small>Annonser på Tradera</small></span></button>
+                    <button data-open-view="servern"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/><path d="M8 7.5h.01M8 16.5h.01"/></svg><span>Servern<small>Värme, batteri och disk</small></span></button>
+                    <button data-open-view="mobil" class="mac-only"><svg class="ic" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg><span>Mobil<small>Koppla och ta bort mobiler</small></span></button>
+                    <button data-open-view="logg" class="mac-only"><svg class="ic" viewBox="0 0 24 24"><path d="M6 4h12v16H6zM9 9h6M9 13h6M9 17h4"/></svg><span>Logg<small>Vad Bengan har gjort</small></span></button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Kommer snart -->
+        <section class="view" id="view-mejl">
+            <div class="page">
+                <h2>Mejl</h2>
+                <div class="card muted">Kommer snart: skolmejl och Gmail med bara läsrätt.
+Se CLAUDE.md för säkerhetsreglerna.</div>
+            </div>
+        </section>
+
+        <!-- Flöde: vägen ett svar tog -->
+        <section class="view" id="view-flode">
+            <div class="page">
+                <h2>Flöde</h2>
+                <p class="muted" style="margin:0">Vägen en fråga tar genom Bengan: vad som skickas till Gemini, vad som bara läses på datorn och vad som väntar på dig.</p>
+                <div class="flow-head">
+                    <select id="flow-pick" aria-label="Välj fråga"></select>
+                    <button class="btn" id="flow-replay">Spela upp igen</button>
+                </div>
+                <div class="flow-box">
+                    <svg id="flow-svg" viewBox="0 0 1060 380" aria-label="Flödet från fråga till svar">
+                        <defs>
+                            <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+                                <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#6b4a2f" flood-opacity=".10"/>
+                            </filter>
+                        </defs>
+                        <path d="M140 190 L200 190" stroke="#D3C7B6" stroke-width="2" fill="none"/>
+
+                        <g class="lane" data-l="read">
+                            <path d="M360 190 C400 190 400 80 428 80" stroke="#5E7D63" stroke-width="2" fill="none"/>
+                            <path d="M472 80 L700 80" stroke="#5E7D63" stroke-width="2" fill="none" stroke-dasharray="4 5"/>
+                            <path d="M860 80 C890 80 890 190 920 190" stroke="#B7832F" stroke-width="2" fill="none"/>
+                            <circle cx="450" cy="80" r="22" fill="#E3EBDF" stroke="#5E7D63"/>
+                            <text x="450" y="85" text-anchor="middle" font-size="15" fill="#5E7D63">✓</text>
+                            <rect x="482" y="54" width="170" height="20" fill="#fff"/>
+                            <text x="486" y="68" font-size="13" font-weight="600" fill="#2A2420">Läser på datorn</text>
+                            <text x="486" y="102" font-size="12" fill="#786C60">schema, mat, ekonomi</text>
+                            <rect x="700" y="52" width="160" height="56" rx="10" fill="#F5EAD3" stroke="#B7832F" filter="url(#soft)"/>
+                            <text x="780" y="77" text-anchor="middle" font-size="13" font-weight="600" fill="#2A2420">Till Gemini igen</text>
+                            <text x="780" y="95" text-anchor="middle" font-size="12" fill="#786C60">som skriver svaret</text>
+                        </g>
+                        <g class="lane" data-l="direct">
+                            <path d="M360 190 L428 190" stroke="#B7832F" stroke-width="2" fill="none"/>
+                            <path d="M472 190 L700 190" stroke="#B7832F" stroke-width="2" fill="none" stroke-dasharray="4 5"/>
+                            <path d="M860 190 L920 190" stroke="#B7832F" stroke-width="2" fill="none"/>
+                            <circle cx="450" cy="190" r="22" fill="#F5EAD3" stroke="#B7832F"/>
+                            <text x="450" y="195" text-anchor="middle" font-size="14" fill="#B7832F">→</text>
+                            <rect x="482" y="164" width="170" height="20" fill="#fff"/>
+                            <text x="486" y="178" font-size="13" font-weight="600" fill="#2A2420">Inget verktyg</text>
+                            <text x="486" y="212" font-size="12" fill="#786C60">Bengan svarar direkt</text>
+                            <rect x="700" y="162" width="160" height="56" rx="10" fill="#fff" stroke="#E4DCCF" filter="url(#soft)"/>
+                            <text x="780" y="187" text-anchor="middle" font-size="13" font-weight="600" fill="#2A2420">Gemini svarar</text>
+                            <text x="780" y="205" text-anchor="middle" font-size="12" fill="#786C60">utan att läsa något</text>
+                        </g>
+                        <g class="lane" data-l="change">
+                            <path d="M360 190 C400 190 400 300 428 300" stroke="#C96442" stroke-width="2" fill="none"/>
+                            <path d="M472 300 L700 300" stroke="#C96442" stroke-width="2" fill="none" stroke-dasharray="4 5"/>
+                            <path d="M860 300 C890 300 890 190 920 190" stroke="#C96442" stroke-width="2" fill="none"/>
+                            <circle cx="450" cy="300" r="22" fill="#F4E1D7" stroke="#C96442"/>
+                            <text x="450" y="305" text-anchor="middle" font-size="14" fill="#C96442">✎</text>
+                            <rect x="482" y="274" width="170" height="20" fill="#fff"/>
+                            <text x="486" y="288" font-size="13" font-weight="600" fill="#2A2420">Vill ändra något</text>
+                            <text x="486" y="322" font-size="12" fill="#786C60">kalender, påminnelser, mat</text>
+                            <rect x="700" y="268" width="160" height="64" rx="10" fill="#FDF4EF" stroke="#E8C3B2" filter="url(#soft)"/>
+                            <text x="780" y="294" text-anchor="middle" font-size="13" font-weight="600" fill="#2A2420">Väntar på dig</text>
+                            <text x="780" y="313" text-anchor="middle" font-size="12" fill="#786C60">Godkänn eller Avbryt</text>
+                        </g>
+
+                        <rect x="20" y="160" width="120" height="60" rx="12" fill="#fff" stroke="#E4DCCF" filter="url(#soft)"/>
+                        <text x="80" y="186" text-anchor="middle" font-size="13" font-weight="600" fill="#2A2420">Din fråga</text>
+                        <text x="80" y="204" text-anchor="middle" font-size="12" fill="#786C60">röst eller text</text>
+
+                        <rect x="200" y="120" width="160" height="140" rx="14" fill="#F5EAD3" stroke="#B7832F" filter="url(#soft)"/>
+                        <text x="218" y="148" font-size="15" font-family="Georgia, serif" fill="#2A2420">☁ Gemini</text>
+                        <text x="218" y="176" font-size="12" fill="#786C60">Får frågan och det</text>
+                        <text x="218" y="194" font-size="12" fill="#786C60">Bengan minns om dig.</text>
+                        <text x="218" y="220" font-size="12" fill="#786C60">Väljer vilka verktyg</text>
+                        <text x="218" y="238" font-size="12" fill="#786C60">som behövs.</text>
+
+                        <rect x="920" y="120" width="120" height="140" rx="14" fill="#2A2420" filter="url(#soft)"/>
+                        <text x="980" y="148" text-anchor="middle" font-size="15" font-family="Georgia, serif" fill="#FBF8F2">Svar</text>
+                        <text x="980" y="166" text-anchor="middle" font-size="11" fill="#D9CFC2">och logg</text>
+                        <g font-size="11" fill="#D9CFC2">
+                            <text x="936" y="194">✓ frågan</text><text x="936" y="212">✓ verktygen</text>
+                            <text x="936" y="230">✓ svaret</text><text x="936" y="248">✓ ditt beslut</text>
+                        </g>
+                        <circle id="traveler" r="7" fill="#C96442" stroke="#fff" stroke-width="2" cx="80" cy="190"/>
+                        <path id="seg" d="" fill="none" stroke="none"/>
+                    </svg>
+                    <div class="steps" id="flow-steps"></div>
+                    <div class="legend">
+                        <span style="--c:#B7832F">Skickas till Gemini (Google)</span>
+                        <span style="--c:#5E7D63">Läses bara på datorn</span>
+                        <span style="--c:#C96442">Ändrar något, kräver ditt OK</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Mobil: koppla mobiler och PIN-kod för ekonomin (bara på datorn) -->
+        <section class="view" id="view-mobil">
+            <div class="page">
+                <h2>Mobil</h2>
+                <p class="muted" style="margin:0 0 14px">Bengan i mobilen via Tailscale, bara för mobiler du kopplat här. Ekonomin är låst i mobilen och öppnas med PIN-koden i fem minuter åt gången; den sparas aldrig där.</p>
+                <div class="card mobil-card" id="mobil-adress">Hämtar …</div>
+                <div class="card mobil-card">
+                    <div class="label">Koppla en mobil</div>
+                    <p class="muted" style="margin:4px 0 10px">Öppna adressen ovan i Safari på mobilen och skriv in koden. Den gäller i fem minuter och en gång.</p>
+                    <div class="pair-row"><button class="btn primary" id="mobil-kod-btn">Visa kod</button><span id="mobil-kod" class="pair-code"></span></div>
+                </div>
+                <div class="card mobil-card">
+                    <div class="label">Kopplade mobiler</div>
+                    <div id="mobil-lista" class="muted">–</div>
+                </div>
+                <div class="card mobil-card">
+                    <div class="label">Nyckel för genvägar</div>
+                    <p class="muted" style="margin:4px 0 10px">Genvägarna i iPhonen (mat, vikt, sömn) skickar till <code>/api/inkorg/mat</code>, <code>vikt</code> eller <code>somn</code> med nyckeln i headern <code>X-Bengan-Inkorg</code>. Nyckeln kan bara lämna saker i inkorgen, inte läsa något. Den visas bara en gång; ta bort den ur genvägen innan du delar den.</p>
+                    <p class="muted" style="margin:0 0 10px" id="mobil-inkorg-status"></p>
+                    <div class="pair-row"><button class="btn" id="mobil-inkorg-btn">Skapa nyckel</button><button class="btn" id="mobil-inkorg-del" hidden>Ta bort</button></div>
+                    <div id="mobil-inkorg-ny" hidden style="margin-top:10px">
+                        <input id="mobil-inkorg-nyckel" readonly style="width:100%;font-family:monospace" onclick="this.select()">
+                        <p class="muted" style="margin:6px 0 0">Kopiera den till genvägarna nu. Den visas inte igen.</p>
+                    </div>
+                </div>
+                <div class="card mobil-card">
+                    <div class="label">PIN-kod för ekonomin</div>
+                    <p class="muted" style="margin:4px 0 10px" id="mobil-pin-status"></p>
+                    <form class="pair-row" id="mobil-pin-form">
+                        <input id="mobil-pin" type="password" inputmode="numeric" maxlength="8" placeholder="4–8 siffror" autocomplete="new-password">
+                        <button class="btn" type="submit">Spara PIN-kod</button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <!-- Logg -->
+        <section class="view" id="view-logg">
+            <div class="page">
+                <h2>Logg</h2>
+                <p class="muted">Vad Bengan har gjort och varför. Sparas bara på din dator.</p>
+                <div id="log"></div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<script src="/ko.js"></script>
+<script>
+    // Byts ut mot serverns hemliga nyckel när sidan skickas ut (se interfaces/server.py)
+    const JARVIS_TOKEN = '__JARVIS_TOKEN__';
+    const pause = ms => new Promise(r => setTimeout(r, ms));
+    // I mobilen via Tailscale (inte localhost på datorn), se interfaces/mobil.py
+    const REMOTE = !['localhost', '127.0.0.1'].includes(location.hostname);
+    if (REMOTE) document.documentElement.classList.add('remote');
+
+    // ---------- Navigering ----------
+    // Idag, Plan, Studiecoach och Mat laddas en gång och ligger sedan kvar. Vid flikbyte hämtas bara
+    // siffrorna på nytt (sidans egen load()), så sidan byts direkt utan att blinka – som en flik på iPhone.
+    function openFrame(id, path) {
+        const frame = document.getElementById(id);
+        if (frame.dataset.loaded) {
+            try {
+                const page = frame.contentWindow;
+                if (page.location.pathname === path && typeof page.load === 'function') {
+                    page.load();
+                    return;
+                }
+            } catch (e) { /* laddas om nedan */ }
+        }
+        frame.classList.add('loading');
+        frame.onload = () => { frame.dataset.loaded = '1'; frame.classList.remove('loading'); };
+        frame.src = path;
+    }
+
+    // Hälsa visar Mat, Träning eller Kyl; senast valda sparas (bara en bekvämlighet)
+    let healthSub = 'mat';
+    try { healthSub = localStorage.getItem('halsa-del') || 'mat'; } catch (e) {}
+    function showHealth() {
+        document.querySelectorAll('.subtabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.sub === healthSub));
+        document.getElementById('mat-frame').hidden = healthSub !== 'mat';
+        document.getElementById('traning-frame').hidden = healthSub !== 'traning';
+        document.getElementById('kyl-frame').hidden = healthSub !== 'kyl';
+        if (healthSub === 'mat') openFrame('mat-frame', '/mat');
+        else if (healthSub === 'kyl') openFrame('kyl-frame', '/kyl');
+        else openFrame('traning-frame', '/traning');
+    }
+    document.querySelectorAll('.subtabs button').forEach(b => b.addEventListener('click', () => {
+        healthSub = b.dataset.sub;
+        try { localStorage.setItem('halsa-del', healthSub); } catch (e) {}
+        showHealth();
+    }));
+    const VIEW_OF = { mat: 'halsa', traning: 'halsa', kyl: 'halsa' };
+    const MORE = ['ekonomi', 'salja', 'servern', 'mobil', 'logg'];   // sidorna under Mer i mobilen   // gamla flikar (länkar, chatten, notiser) går till Hälsa
+
+    function showView(name) {
+        if (name === 'mat' || name === 'traning' || name === 'kyl') healthSub = name;
+        name = VIEW_OF[name] || name;
+        document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active',
+            b.dataset.view === name || (b.dataset.view === 'mer' && MORE.includes(name))));
+        document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
+        // Ekonomin laddas om varje gång (låset i mobilen); de andra sidorna, se openFrame
+        if (name === 'ekonomi') {
+            document.getElementById('ekonomi-frame').src = '/ekonomi';
+            // I mobilen låses ekonomin igen efter fem minuter: ladda om så att låset syns
+            clearTimeout(showView.relock);
+            if (REMOTE) showView.relock = setTimeout(() => {
+                if (document.getElementById('view-ekonomi').classList.contains('active'))
+                    document.getElementById('ekonomi-frame').src = '/ekonomi';
+            }, 5 * 60 * 1000 + 2000);
+        } else if (REMOTE) {
+            document.getElementById('ekonomi-frame').src = 'about:blank';   // ingen ekonomi kvar på skärmen
+        }
+        if (name === 'mobil') Mobil.load();
+        if (name === 'idag') openFrame('idag-frame', '/idag');
+        if (name === 'plan') openFrame('plan-frame', '/plan');
+        if (name === 'studiecoach') openFrame('studier-frame', '/studier');
+        if (name === 'halsa') showHealth();
+        if (name === 'kalender') openFrame('kalender-frame', '/kalender');
+        if (name === 'salja') openFrame('salja-frame', '/salja');
+        if (name === 'servern') openFrame('servern-frame', '/servern');
+        if (name === 'logg') loadLog();
+        if (name === 'flode') Flow.show();
+        if (name === 'chat') { document.getElementById('input').focus(); loadToday(); }
+    }
+    document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
+    document.querySelectorAll('[data-open]').forEach(c => c.addEventListener('click', () => showView(c.dataset.open)));
+    document.querySelectorAll('[data-open-view]').forEach(b => b.addEventListener('click', () => showView(b.dataset.openView)));
+    // En notis kan öppna en viss flik (/?vy=salja), se sw.js
+    const startView = new URLSearchParams(location.search).get('vy');
+    const hasView = v => v && (VIEW_OF[v] || document.querySelector(`nav button[data-view="${CSS.escape(v)}"]`));
+    if (hasView(startView)) showView(startView);
+    else openFrame('idag-frame', '/idag');   // startsidan
+
+    // ---------- Anrop till servern ----------
+    async function api(path, options = {}) {
+        let res;
+        try {
+            res = await fetch(path, {
+                ...options,
+                headers: { 'X-Jarvis-Token': JARVIS_TOKEN, ...(options.headers || {}) }
+            });
+        } catch (e) {
+            throw new Error(REMOTE ? 'Bengan sover – datorn är avstängd eller i viloläge. Försök igen när den är vaken.'
+                                   : 'Bengan svarar inte. Kör ./jarvis för att starta servern.');
+        }
+        if (res.status === 403 && REMOTE && !sessionStorage.getItem('omladdad')) {
+            // Servern har startats om (ny nyckel): ladda om appen en gång
+            sessionStorage.setItem('omladdad', '1');
+            location.reload();
+        }
+        if (res.status === 403) throw new Error('Bengan har startats om. Ladda om sidan (⌘R).');
+        sessionStorage.removeItem('omladdad');
+        if (!res.ok) throw new Error('Något gick fel (' + res.status + ').');
+        return res;
+    }
+    const getJson = async path => (await api(path)).json();
+    const postJson = async (path, body) => (await api(path, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    })).json();
+
+    // Chatt och röst svarar rad för rad: först varje steg, sist hela svaret
+    async function askStreaming(path, options, onStep) {
+        const res = await api(path, options);
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '', result = null;
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            let i;
+            while ((i = buffer.indexOf('\n')) >= 0) {
+                const line = buffer.slice(0, i).trim();
+                buffer = buffer.slice(i + 1);
+                if (!line) continue;
+                const msg = JSON.parse(line);
+                if (msg.step) onStep(msg.step);
+                if (msg.result) result = msg.result;
+            }
+        }
+        if (!result) throw new Error('Bengan svarade inte klart. Försök igen.');
+        return result;
+    }
+
+    // ---------- Klocka och statuslampor överst i chatten ----------
+    const geminiLed = document.getElementById('gemini-led');
+    function setStatus(text, led) {
+        document.getElementById('status-text').textContent = text;
+        document.getElementById('status-led').className = 'led ' + led;
+    }
+    function tick() {
+        const now = new Date();
+        document.getElementById('clock-time').textContent =
+            now.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
+        document.getElementById('clock-date').textContent =
+            now.toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'short' });
+    }
+    tick();
+    setInterval(tick, 10000);
+
+    // ---------- Hjärnan: varje område är en agent ----------
+    const Brain = (() => {
+        const NS = 'http://www.w3.org/2000/svg', svg = document.getElementById('brain');
+        const REGIONS = {
+            Kalender:    { x: 165, y: 175, label: 'Kalender' },
+            Studiecoach: { x: 300, y: 125, label: 'Studier' },
+            Matcoach:    { x: 435, y: 175, label: 'Mat' },
+            Ekonomi:     { x: 440, y: 310, label: 'Ekonomi' },
+            Minne:       { x: 300, y: 350, label: 'Minne' },
+            Mejl:        { x: 160, y: 310, label: 'Mejl (snart)', off: true },
+        };
+        // Agenter som använder flera områden
+        const AGENT_REGIONS = { 'Kvällssammanfattning': ['Kalender', 'Studiecoach'] };
+        const CORE = { x: 300, y: 238 }, CLOUD = { x: 520, y: 42 };
+
+        let seed = 7;
+        const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+        const gauss = () => (rnd() + rnd() + rnd() - 1.5) / 1.5;
+        const el = (tag, attrs, parent = svg) => {
+            const e = document.createElementNS(NS, tag);
+            for (const k in attrs) e.setAttribute(k, attrs[k]);
+            parent.appendChild(e);
+            return e;
+        };
+
+        // Färgövergångar och glöd som hjärnan använder
+        el('defs', {}).innerHTML = `
+            <radialGradient id="core-grad" cx="40%" cy="35%" r="70%">
+                <stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#F4E1D7"/><stop offset="1" stop-color="#D98A6C"/></radialGradient>
+            <radialGradient id="brain-grad" cx="50%" cy="40%" r="65%">
+                <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#F3EBDF"/></radialGradient>
+            <linearGradient id="chrome-grad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#FFFFFF"/><stop offset=".3" stop-color="#CDBFAE"/><stop offset=".5" stop-color="#FFFDF8"/>
+                <stop offset=".75" stop-color="#B9A894"/><stop offset="1" stop-color="#F1E8DC"/></linearGradient>
+            <linearGradient id="sweep-grad" x1="0" y1="1" x2="1" y2="0">
+                <stop offset="0" stop-color="#C96442" stop-opacity="0"/><stop offset="1" stop-color="#C96442" stop-opacity=".28"/></linearGradient>
+            <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
+                <feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+
+        const BRAIN = 'M300 66 C190 56 70 106 62 216 C55 326 150 421 300 418 C450 421 545 326 538 216 C530 106 410 56 300 66 Z';
+        // Skalstreck runt hjärnan och ett hårkors genom mitten
+        el('path', { d: BRAIN, fill: 'none', stroke: '#CDBFAE', 'stroke-width': 7, 'stroke-dasharray': '1 8',
+                     transform: 'translate(300 240) scale(1.07) translate(-300 -240)' });
+        el('path', { d: BRAIN, fill: 'url(#brain-grad)', stroke: 'url(#chrome-grad)', 'stroke-width': 4 });
+        el('path', { d: 'M70 238 H530 M300 74 V412', stroke: '#E4DCCF', 'stroke-width': 1, 'stroke-dasharray': '2 6' });
+        el('path', { d: 'M300 70 C292 146 310 186 300 236 C290 286 308 346 300 414', fill: 'none', stroke: '#EDE5D8', 'stroke-width': 1.5 });
+        const synLayer = el('g', {}), dotLayer = el('g', {}), labelLayer = el('g', {});
+
+        // Gemini ligger utanför hjärnan: det som går dit lämnar datorn
+        const cloudLine = el('line', { x1: CORE.x, y1: CORE.y, x2: CLOUD.x, y2: CLOUD.y, class: 'syn', 'stroke-dasharray': '4 5' }, synLayer);
+        const cloud = el('rect', { x: CLOUD.x - 46, y: CLOUD.y - 18, width: 92, height: 36, rx: 18, class: 'cloud-node' });
+        const cloudText = el('text', { x: CLOUD.x, y: CLOUD.y + 5, class: 'region-label' });
+        cloudText.textContent = '☁ Gemini';
+
+        for (const r of Object.values(REGIONS)) {
+            r.dots = []; r.lines = [];
+            for (let i = 0; i < 16; i++) r.dots.push({ x: r.x + gauss() * 52, y: r.y + gauss() * 38 });
+            r.dots.forEach((a, i) => {
+                r.dots.map((b, j) => ({ j, d: Math.hypot(a.x - b.x, a.y - b.y) })).filter(o => o.j !== i)
+                    .sort((p, q) => p.d - q.d).slice(0, 2)
+                    .forEach(o => r.lines.push(el('line', { x1: a.x, y1: a.y, x2: r.dots[o.j].x, y2: r.dots[o.j].y, class: 'syn' }, synLayer)));
+            });
+            r.dots.slice(0, 3).forEach(d => r.lines.push(el('line', {
+                x1: CORE.x, y1: CORE.y, x2: d.x, y2: d.y, class: 'syn', 'stroke-dasharray': r.off ? '3 4' : '' }, synLayer)));
+            r.els = r.dots.map(d => el('circle', { cx: d.x, cy: d.y, r: 3.6 + rnd() * 2.6, class: 'neuron' }, dotLayer));
+            r.text = el('text', { x: r.x, y: r.y + (r.y < 238 ? -58 : 68), class: 'region-label' + (r.off ? ' off' : '') }, labelLayer);
+            r.text.textContent = r.label;
+        }
+        // Ringar runt kärnan, och en stråle som sveper runt medan Bengan tänker
+        el('path', { d: `M${CORE.x} ${CORE.y} L${CORE.x} ${CORE.y - 90} A90 90 0 0 1 ${CORE.x + 63.6} ${CORE.y - 63.6} Z`, class: 'sweep' });
+        el('circle', { cx: CORE.x, cy: CORE.y, r: 42, class: 'ring ring-a' });
+        el('circle', { cx: CORE.x, cy: CORE.y, r: 55, class: 'ring ring-b' });
+        const core = el('circle', { cx: CORE.x, cy: CORE.y, r: 28, class: 'core' });
+        const coreText = el('text', { x: CORE.x, y: CORE.y + 5, 'text-anchor': 'middle', 'font-size': 13,
+                                      'font-family': 'Georgia, serif', fill: '#2A2420' });
+        coreText.textContent = 'Bengan';
+        const sparkLayer = el('g', {});
+
+        function lightRegion(name, on) {
+            const r = REGIONS[name];
+            [...r.els, ...r.lines].forEach(e => e.classList.toggle('lit', on));
+            r.text.classList.toggle('lit', on);
+        }
+        function sparks(targets) {
+            targets.forEach((d, i) => {
+                const s = el('circle', { r: 3.5, fill: '#C96442', cx: CORE.x, cy: CORE.y }, sparkLayer);
+                const t0 = performance.now() + i * 90;
+                (function frame(now) {
+                    const k = Math.max(0, Math.min(1, (now - t0) / 650));
+                    s.setAttribute('cx', CORE.x + (d.x - CORE.x) * k);
+                    s.setAttribute('cy', CORE.y + (d.y - CORE.y) * k);
+                    s.setAttribute('opacity', 1 - k * 0.6);
+                    k < 1 ? requestAnimationFrame(frame) : s.remove();
+                })(performance.now());
+            });
+        }
+        function clear() {
+            Object.keys(REGIONS).forEach(n => lightRegion(n, false));
+            cloud.classList.remove('lit'); cloudLine.classList.remove('lit');
+        }
+
+        // Steg visas ett i taget, minst en stund var, så att man hinner se dem
+        let queue = Promise.resolve(), list = document.getElementById('thoughts'), last = null, first = true;
+        const sub = document.getElementById('think-sub');
+
+        function start() {
+            list.textContent = ''; last = null; first = true;
+            clear(); core.classList.add('busy'); svg.classList.add('busy');
+            document.querySelector('.chat').classList.add('busy'); sub.textContent = 'Tänker …';
+            setStatus('Tänker', 'busy');
+            queue = Promise.resolve();
+        }
+        function step(s) {
+            queue = queue.then(async () => {
+                if (last) last.classList.add('done');
+                clear();
+                geminiLed.classList.toggle('amber', s.kind === 'cloud');
+                if (s.kind === 'cloud') {
+                    cloud.classList.add('lit'); cloudLine.classList.add('lit');
+                    const targets = [{ x: CLOUD.x, y: CLOUD.y }];
+                    // Första gången skickas också det Bengan minns om dig
+                    if (first) { lightRegion('Minne', true); targets.push(...REGIONS.Minne.dots.slice(0, 4)); }
+                    sparks(targets);
+                    first = false;
+                } else {
+                    const names = AGENT_REGIONS[s.agent] || (REGIONS[s.agent] ? [s.agent] : []);
+                    names.forEach(n => { lightRegion(n, true); sparks(REGIONS[n].dots.slice(0, 6)); });
+                }
+                last = thoughtItem(s);
+                list.appendChild(last);
+                await pause(650);
+            });
+        }
+        async function done(ok = true) {
+            await queue;
+            if (last) last.classList.add('done');
+            clear(); core.classList.remove('busy'); svg.classList.remove('busy');
+            document.querySelector('.chat').classList.remove('busy');
+            geminiLed.classList.remove('amber');
+            sub.textContent = ok ? 'Senaste frågan' : 'Något gick fel';
+            setStatus(ok ? 'Redo' : 'Fel', ok ? 'on' : 'busy');
+        }
+        return { start, step, done };
+    })();
+
+    const KIND = {
+        cloud: ['Gemini', 'amber'],
+        read: ['på datorn', 'sage'],
+        change: ['väntar på dig', ''],
+    };
+    function thoughtItem(s) {
+        const li = document.createElement('li');
+        li.append(s.text);
+        const [label, cls] = KIND[s.kind] || ['', 'grey'];
+        const pill = document.createElement('span');
+        pill.className = 'pill ' + cls;
+        pill.textContent = s.kind === 'cloud' ? label : s.agent + ' · ' + label;
+        li.append(' ', pill);
+        return li;
+    }
+
+    // ---------- Chatt ----------
+    const messages = document.getElementById('messages');
+    const input = document.getElementById('input');
+    const answers = [];   // svaren i det här fönstret, för sidan Flöde
+
+    function addMessage(cls, text, agents) {
+        document.getElementById('welcome')?.remove();
+        const div = document.createElement('div');
+        div.className = cls;
+        if (agents) {
+            const tags = document.createElement('div');
+            tags.className = 'tags';
+            agents.forEach(a => {
+                const t = document.createElement('span');
+                t.className = 'pill';
+                t.textContent = a;
+                tags.appendChild(t);
+            });
+            div.appendChild(tags);
+        }
+        const body = document.createElement('div');
+        body.textContent = text;   // alltid text, aldrig HTML
+        div.appendChild(body);
+        messages.appendChild(div);
+        messages.scrollTop = messages.scrollHeight;
+        return div;
+    }
+
+    // Vägen svaret tog, under svaret: Gemini → Studiecoach → Gemini
+    function addTrace(div, steps, index) {
+        if (!steps || !steps.length) return;
+        const trace = document.createElement('div');
+        trace.className = 'trace';
+        steps.forEach((s, i) => {
+            if (i) { const arrow = document.createElement('i'); arrow.textContent = '→'; trace.appendChild(arrow); }
+            const chip = document.createElement('span');
+            chip.className = s.kind;
+            chip.textContent = s.kind === 'cloud' ? 'Gemini' : s.agent;
+            chip.title = s.text;
+            trace.appendChild(chip);
+        });
+        const link = document.createElement('button');
+        link.className = 'link';
+        link.textContent = 'Visa flödet';
+        link.onclick = () => { Flow.select(index); showView('flode'); };
+        trace.appendChild(link);
+        div.appendChild(trace);
+    }
+
+    function addPending(action) {
+        const div = document.createElement('div');
+        div.className = 'pending';
+        const who = document.createElement('div');
+        who.className = 'who';
+        who.textContent = 'Bengan vill ändra något';
+        const text = document.createElement('div');
+        text.textContent = action.description + '?';
+        const row = document.createElement('div');
+        row.className = 'actions';
+        const yes = document.createElement('button');
+        yes.className = 'btn primary';
+        yes.textContent = 'Godkänn';
+        const no = document.createElement('button');
+        no.className = 'btn';
+        no.textContent = 'Avbryt';
+        row.append(yes, no);
+        div.append(who, text, row);
+        messages.appendChild(div);
+        messages.scrollTop = messages.scrollHeight;
+
+        const resolve = async (approve) => {
+            row.remove();
+            who.textContent = approve ? 'Godkänt' : 'Avbrutet';
+            text.textContent = (approve ? '✓ ' : '✕ ') + action.description;
+            try {
+                const res = await postJson('/api/confirm', { id: action.id, approve: approve });
+                addMessage('msg-jarvis', res.reply, ['Bengan']);
+                loadToday();
+            } catch (e) {
+                addMessage('msg-jarvis error', e.message, ['Fel']);
+            }
+        };
+        yes.onclick = () => resolve(true);
+        no.onclick = () => resolve(false);
+    }
+
+    function showResult(question, res, speakIt) {
+        const steps = res.steps || [];
+        answers.push({ question, steps });
+        const div = addMessage('msg-jarvis', res.reply, res.agents);
+        addTrace(div, steps, answers.length - 1);
+        (res.pending || []).forEach(addPending);
+        messages.scrollTop = messages.scrollHeight;
+        if (speakIt) speak(res.reply, res.audio);
+        loadToday();
+        if (['ekonomi', 'studiecoach', 'mat', 'traning'].includes(res.open_view)) setTimeout(() => showView(res.open_view), 1200);
+    }
+
+    async function ask(question, path, options, thinkingText, speakIt) {
+        const thinking = addMessage('msg-jarvis thinking', thinkingText);
+        Brain.start();
+        try {
+            const res = await askStreaming(path, options, s => Brain.step(s));
+            await Brain.done();
+            thinking.remove();
+            showResult(question, res, speakIt);
+        } catch (e) {
+            await Brain.done(false);
+            thinking.remove();
+            addMessage('msg-jarvis error', e.message, ['Fel']);
+        }
+    }
+
+    function sendText(text) {
+        text = text.trim();
+        if (!text) return;
+        addMessage('msg-user', text);
+        input.value = '';
+        autoGrow();
+        ask(text, '/api/chat', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text })
+        }, 'Bengan tänker …', false);
+    }
+
+    document.getElementById('send').onclick = () => sendText(input.value);
+    input.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendText(input.value); }
+    });
+    function autoGrow() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 160) + 'px'; }
+    input.addEventListener('input', autoGrow);
+    document.querySelectorAll('.quick button').forEach(b => b.onclick = () => sendText(b.textContent));
+
+    // ---------- Uppläsning ----------
+    function speak(text, mp3Base64) {
+        if (mp3Base64) {
+            new Audio('data:audio/mpeg;base64,' + mp3Base64).play();
+            return;
+        }
+        // Reserv: datorns egen svenska röst
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'sv-SE';
+        const voice = speechSynthesis.getVoices().find(v => v.lang.startsWith('sv'));
+        if (voice) u.voice = voice;
+        speechSynthesis.speak(u);
+    }
+
+    // ---------- Mikrofon: spelar in och gör om till WAV i webbläsaren ----------
+    const mic = document.getElementById('mic');
+    let recorder = null;
+
+    mic.onclick = async () => {
+        if (recorder) return stopRecording();
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const ctx = new AudioContext();
+            const source = ctx.createMediaStreamSource(stream);
+            const processor = ctx.createScriptProcessor(4096, 1, 1);
+            const chunks = [];
+            processor.onaudioprocess = e => chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+            source.connect(processor);
+            processor.connect(ctx.destination);
+            recorder = { stream, ctx, processor, chunks };
+            mic.classList.add('recording');
+            mic.title = 'Tryck när du är klar';
+        } catch (e) {
+            addMessage('msg-jarvis error', 'Jag kommer inte åt mikrofonen, sir. Tillåt mikrofonen för den här sidan.', ['Fel']);
+        }
+    };
+
+    function stopRecording() {
+        const { stream, ctx, processor, chunks } = recorder;
+        recorder = null;
+        mic.classList.remove('recording');
+        mic.title = 'Tryck för att prata, tryck igen när du är klar';
+        processor.disconnect();
+        stream.getTracks().forEach(t => t.stop());
+        const wav = encodeWav(chunks, ctx.sampleRate);
+        ctx.close();
+
+        addMessage('msg-user', 'Röstmeddelande');
+        ask('Röstmeddelande', '/api/voice', {
+            method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wav
+        }, 'Bengan lyssnar …', true);
+    }
+
+    function encodeWav(chunks, sampleRate) {
+        const length = chunks.reduce((n, c) => n + c.length, 0);
+        const buffer = new ArrayBuffer(44 + length * 2);
+        const view = new DataView(buffer);
+        const writeString = (offset, s) => { for (let i = 0; i < s.length; i++) view.setUint8(offset + i, s.charCodeAt(i)); };
+        writeString(0, 'RIFF'); view.setUint32(4, 36 + length * 2, true); writeString(8, 'WAVE');
+        writeString(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+        writeString(36, 'data'); view.setUint32(40, length * 2, true);
+        let offset = 44;
+        for (const chunk of chunks) {
+            for (let i = 0; i < chunk.length; i++, offset += 2) {
+                const s = Math.max(-1, Math.min(1, chunk[i]));
+                view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+            }
+        }
+        return new Blob([view], { type: 'audio/wav' });
+    }
+
+    // ---------- Idag: mat och kurser i högerspalten ----------
+    async function loadToday() {
+        try {
+            const food = await getJson('/api/mat');
+            const kcal = Math.round(food.totals.kcal), goal = Math.round(food.goal.kcal);
+            const kcalEl = document.getElementById('kcal');
+            kcalEl.textContent = kcal.toLocaleString('sv-SE') + ' ';
+            const small = document.createElement('small');
+            small.textContent = '/ ' + goal.toLocaleString('sv-SE') + ' kcal';
+            kcalEl.appendChild(small);
+            const share = goal ? kcal / goal : 0;
+            const ring = document.getElementById('kcal-ring'), C = 2 * Math.PI * 40;
+            ring.style.strokeDashoffset = C * (1 - Math.min(1, share));
+            document.getElementById('kcal-pct').textContent = Math.round(share * 100) + '%';
+            document.getElementById('protein').textContent =
+                Math.round(food.totals.protein) + ' g protein' + (food.goal.protein ? ' av ' + Math.round(food.goal.protein) : '');
+        } catch (e) { document.getElementById('kcal').textContent = '–'; }
+
+        try {
+            const study = await getJson('/api/studier');
+            document.getElementById('today-date').textContent = study.date_text || '';
+            const box = document.getElementById('courses');
+            box.textContent = '';
+            (study.courses || []).forEach(c => {
+                const row = document.createElement('div');
+                row.className = 'course-row';
+                const name = document.createElement('span');
+                name.textContent = c.short;
+                const pill = document.createElement('span');
+                const behind = c.behind.length + c.overdue.length;
+                pill.className = 'pill ' + (c.status === 'efter' ? '' : 'sage');
+                pill.textContent = c.status === 'efter' ? behind + ' efter' : c.status;
+                row.append(name, pill);
+                box.appendChild(row);
+            });
+            if (!(study.courses || []).length) box.textContent = 'Inga kurser inlagda.';
+            const next = study.next;
+            document.getElementById('next-up').textContent = next ? 'Nästa: ' + next.course + ' ' + next.text + ', ' + next.when : '';
+        } catch (e) { document.getElementById('courses').textContent = 'Kunde inte läsa kurserna.'; }
+    }
+
+    // ---------- Flöde: vägen ett svar tog ----------
+    const Flow = (() => {
+        const traveler = document.getElementById('traveler'), seg = document.getElementById('seg');
+        const pick = document.getElementById('flow-pick'), stepsEl = document.getElementById('flow-steps');
+        const LANE_Y = { read: 80, direct: 190, change: 300 };
+        const COLORS = { cloud: '#B7832F', read: '#5E7D63', change: '#C96442' };
+        let selected = -1, token = 0;
+
+        function travel(d, ms, my) {
+            return new Promise(res => {
+                seg.setAttribute('d', d);
+                const len = seg.getTotalLength(), t0 = performance.now();
+                (function frame(now) {
+                    if (my !== token) return res();
+                    const k = Math.min(1, (now - t0) / ms), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+                    const p = seg.getPointAtLength(e * len);
+                    traveler.setAttribute('cx', p.x); traveler.setAttribute('cy', p.y);
+                    k < 1 ? requestAnimationFrame(frame) : res();
+                })(t0);
+            });
+        }
+        const lanePath = y => y === 190 ? 'M280 190 L450 190' : `M280 190 L360 190 C400 190 400 ${y} 450 ${y}`;
+        const outPath = y => y === 190 ? 'M860 190 L980 190' : `M860 ${y} C890 ${y} 890 190 920 190 L980 190`;
+
+        function lanesFor(steps) {
+            const lanes = [];
+            if (steps.some(s => s.kind === 'read')) lanes.push('read');
+            if (steps.some(s => s.kind === 'change')) lanes.push('change');
+            return lanes.length ? lanes : ['direct'];
+        }
+
+        async function play() {
+            const my = ++token;
+            const answer = answers[selected];
+            const lanes = answer ? lanesFor(answer.steps) : [];
+            document.querySelectorAll('#flow-svg .lane').forEach(l => l.classList.toggle('dim', !lanes.includes(l.dataset.l)));
+            traveler.style.display = answer ? '' : 'none';
+            if (!answer) return;
+            for (const lane of lanes) {
+                const y = LANE_Y[lane];
+                await travel('M80 190 L280 190', 600, my); if (my !== token) return;
+                await travel(lanePath(y), 600, my); if (my !== token) return;
+                await travel(`M450 ${y} L780 ${y}`, 800, my); if (my !== token) return;
+                await pause(lane === 'change' ? 900 : 200); if (my !== token) return;
+                await travel(outPath(y).replace(/^M860/, 'M780 ' + y + ' L860'), 800, my); if (my !== token) return;
+                await pause(500);
+            }
+        }
+
+        function renderSteps() {
+            stepsEl.textContent = '';
+            const answer = answers[selected];
+            if (!answer) {
+                stepsEl.innerHTML = '<div class="muted">Ställ en fråga i chatten, så visas vägen den tog här.</div>';
+                return;
+            }
+            answer.steps.forEach((s, i) => {
+                const box = document.createElement('div');
+                box.className = 'step';
+                box.style.setProperty('--c', COLORS[s.kind] || '#E4DCCF');
+                const b = document.createElement('b');
+                b.textContent = (i + 1) + '. ' + (s.kind === 'cloud' ? 'Gemini' : s.agent);
+                box.append(b, s.text);
+                stepsEl.appendChild(box);
+            });
+        }
+
+        function show() {
+            pick.textContent = '';
+            if (!answers.length) {
+                const o = document.createElement('option');
+                o.textContent = 'Inga frågor än i det här fönstret';
+                pick.appendChild(o);
+                pick.disabled = true;
+            } else {
+                pick.disabled = false;
+                answers.forEach((a, i) => {
+                    const o = document.createElement('option');
+                    o.value = i;
+                    o.textContent = a.question.length > 60 ? a.question.slice(0, 60) + '…' : a.question;
+                    pick.appendChild(o);
+                });
+                if (selected < 0 || selected >= answers.length) selected = answers.length - 1;
+                pick.value = selected;
+            }
+            renderSteps();
+            play();
+        }
+        pick.onchange = () => { selected = Number(pick.value); renderSteps(); play(); };
+        document.getElementById('flow-replay').onclick = play;
+        return { show, select: i => { selected = i; } };
+    })();
+
+    // ---------- Kalender och logg ----------
+    async function loadLog() {
+        const el = document.getElementById('log');
+        el.textContent = '';
+        try {
+            const { entries } = await getJson('/api/log');
+            if (entries.length === 0) el.textContent = 'Inget loggat än.';
+            entries.forEach(e => {
+                const row = document.createElement('div');
+                row.className = 'log-row';
+                const time = document.createElement('span');
+                time.className = 'time';
+                time.textContent = e.time.replace('T', ' ');
+                const kind = document.createElement('span');
+                kind.className = 'kind';
+                kind.textContent = e.kind;
+                const detail = document.createElement('span');
+                const { time: _t, kind: _k, ...rest } = e;
+                detail.textContent = Object.entries(rest).filter(([, v]) => v !== null && v !== '' && !(Array.isArray(v) && !v.length))
+                    .map(([k, v]) => k + ': ' + (typeof v === 'object' ? JSON.stringify(v) : v)).join(' · ');
+                row.append(time, kind, detail);
+                el.appendChild(row);
+            });
+        } catch (e) {
+            el.textContent = e.message;
+        }
+    }
+
+    // ---------- Mobil: koppla mobiler och PIN-kod (sidan finns bara på datorn) ----------
+    const Mobil = {
+        async load(data) {
+            try { data = data || await getJson('/api/mobil'); } catch (e) {
+                document.getElementById('mobil-adress').textContent = e.message; return;
+            }
+            const adress = document.getElementById('mobil-adress');
+            adress.innerHTML = '';
+            const label = document.createElement('div');
+            label.className = 'label';
+            label.textContent = 'Adress i mobilen';
+            const value = document.createElement('div');
+            value.className = 'big';
+            value.style.fontSize = '17px';
+            value.textContent = data.adress ? 'https://' + data.adress : 'Inte inställd';
+            const help = document.createElement('p');
+            help.className = 'muted';
+            help.style.margin = '6px 0 0';
+            help.textContent = data.adress ? 'Bara dina enheter i Tailscale når den.'
+                : 'Installera Tailscale, kör "tailscale serve --bg 8080" och skriv adressen som MOBIL_ADRESS i .env. Starta sedan om Bengan.';
+            adress.append(label, value, help);
+            document.getElementById('mobil-kod-btn').disabled = !data.adress;
+            this.showCode(data.kod);
+            const list = document.getElementById('mobil-lista');
+            list.innerHTML = '';
+            if (!data.mobiler.length) list.textContent = 'Ingen mobil kopplad än.';
+            data.mobiler.forEach(m => {
+                const row = document.createElement('div');
+                row.className = 'mobil-row';
+                const info = document.createElement('div');
+                info.textContent = m.namn + ' · kopplad ' + m.skapad.slice(0, 10) + ' · senast ' + m.senast.replace('T', ' ');
+                const del = document.createElement('button');
+                del.className = 'btn';
+                del.textContent = 'Ta bort';
+                del.onclick = async () => {
+                    if (confirm('Ta bort ' + m.namn + '? Den måste kopplas igen för att nå Bengan.'))
+                        this.load(await postJson('/api/mobil/ta_bort', { id: m.id }));
+                };
+                row.append(info, del);
+                list.appendChild(row);
+            });
+            const key = data.inkorg;
+            document.getElementById('mobil-inkorg-status').textContent = key
+                ? 'Skapad ' + key.skapad.replace('T', ' ') + ' · använd senast ' + (key.senast ? key.senast.replace('T', ' ') : 'aldrig')
+                : 'Ingen nyckel, så genvägarna når inte Bengan.';
+            document.getElementById('mobil-inkorg-btn').textContent = key ? 'Byt nyckel' : 'Skapa nyckel';
+            document.getElementById('mobil-inkorg-btn').disabled = !data.adress;
+            document.getElementById('mobil-inkorg-del').hidden = !key;
+            const fresh = document.getElementById('mobil-inkorg-ny');
+            fresh.hidden = !data.ny_nyckel;
+            document.getElementById('mobil-inkorg-nyckel').value = data.ny_nyckel || '';
+            document.getElementById('mobil-pin-status').textContent = data.pin
+                ? 'PIN-koden är satt. Spara en ny för att byta.'
+                : 'Ingen PIN-kod än, så ekonomin går inte att öppna i mobilen.';
+        },
+        showCode(kod) {
+            clearInterval(this.timer);
+            const el = document.getElementById('mobil-kod');
+            if (!kod) { el.textContent = ''; return; }
+            let left = kod.sekunder;
+            const tick = () => {
+                if (left <= 0) { el.textContent = ''; clearInterval(this.timer); return; }
+                el.textContent = kod.kod;
+                el.title = 'Gäller ' + Math.ceil(left / 60) + ' min till';
+                left--;
+            };
+            tick();
+            this.timer = setInterval(tick, 1000);
+        },
+    };
+    document.getElementById('mobil-kod-btn').onclick = async () => Mobil.load(await postJson('/api/mobil/kod', {}));
+    document.getElementById('mobil-inkorg-btn').onclick = async () => {
+        const replacing = !document.getElementById('mobil-inkorg-del').hidden;
+        if (replacing && !confirm('Byta nyckel? Genvägarna slutar fungera tills du klistrat in den nya.')) return;
+        Mobil.load(await postJson('/api/mobil/inkorg', {}));
+    };
+    document.getElementById('mobil-inkorg-del').onclick = async () => {
+        if (confirm('Ta bort nyckeln? Alla genvägar slutar nå Bengan direkt.'))
+            Mobil.load(await postJson('/api/mobil/inkorg/ta_bort', {}));
+    };
+    document.getElementById('mobil-pin-form').onsubmit = async ev => {
+        ev.preventDefault();
+        const field = document.getElementById('mobil-pin');
+        if (!/^\d{4,8}$/.test(field.value)) { alert('PIN-koden ska vara 4–8 siffror.'); return; }
+        try { Mobil.load(await postJson('/api/mobil/pin', { pin: field.value })); field.value = ''; }
+        catch (e) { alert(e.message); }
+    };
+
+    // ---------- Offlineläget i mobilen (interfaces/sw.js) ----------
+    if (REMOTE && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+        const banner = document.createElement('div');
+        banner.id = 'sleep-banner';
+        document.body.appendChild(banner);
+        // Medan datorn sover: fråga den var 15:e sekund (sw.js svarar direkt med kopian och frågar
+        // datorn i bakgrunden), så att appen märker när den vaknar även om ingen trycker på något
+        let poke = null;
+        const stopPoke = () => { clearInterval(poke); poke = null; };
+        navigator.serviceWorker.addEventListener('message', ev => {
+            if (ev.data?.bengan === 'sover') {
+                const tid = ev.data.tid ? new Date(ev.data.tid) : null;
+                if (tid || !banner.classList.contains('on')) {
+                    const when = tid ? tid.toLocaleString('sv-SE', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : 'tidigare';
+                    banner.textContent = 'Bengan sover – visar läget från ' + when;
+                }
+                banner.classList.add('on');
+                if (!poke) poke = setInterval(() => {
+                    if (!document.hidden) fetch('/api/idag', { headers: { 'X-Jarvis-Token': JARVIS_TOKEN } }).catch(() => {});
+                }, 15000);
+            } else if (ev.data?.bengan === 'vaken') {
+                banner.classList.remove('on');
+                stopPoke();
+            } else if (ev.data?.bengan === 'vaknade') {
+                // Datorn svarar igen efter att kopian visats: skicka kön och hämta färska siffror
+                banner.classList.remove('on');
+                stopPoke();
+                Ko.sendNow(JARVIS_TOKEN);
+                const frame = document.querySelector('.view.active iframe:not([hidden])');
+                try { if (frame?.dataset.loaded && typeof frame.contentWindow.load === 'function') frame.contentWindow.load(); }
+                catch (e) { /* sidan laddas om nästa gång fliken visas */ }
+            } else if (ev.data?.bengan === 'nytt') {
+                // Datorn hade färskare siffror än kopian som visades: rita om fliken som syns
+                const frame = document.querySelector('.view.active iframe:not([hidden])');
+                try {
+                    const page = frame?.dataset.loaded && frame.contentWindow;
+                    // bara om det är fliken som syns (sidan /kalender har sina siffror i /api/kalender)
+                    if (page && ev.data.path === '/api' + page.location.pathname && typeof page.load === 'function')
+                        (page.refresh || page.load)();   // Mat har refresh(): dagen som visas ligger kvar
+                } catch (e) { /* ritas om nästa gång fliken visas */ }
+            } else if (ev.data?.bengan === 'oppna') {
+                // Ett tryck på en notis medan appen redan var öppen
+                const vy = new URL(ev.data.url, location.href).searchParams.get('vy');
+                if (hasView(vy)) showView(vy);
+            } else if (ev.data?.bengan === 'ladda-om') {
+                location.reload();   // sparad sida med gammal nyckel (servern omstartad), se sw.js
+            }
+        });
+    }
+
+    // Alla flikar i bakgrunden en stund efter start, så att sw.js har en kopia av varje flik när datorn
+    // sover, även av flikar som inte öppnats. sw.js frågar inte datorn om samma sak oftare än var 3:e s.
+    if (REMOTE && 'serviceWorker' in navigator) {
+        const WARM = ['/idag', '/kalender', '/plan', '/studier', '/mat', '/traning', '/kyl', '/salja', '/servern',
+                      '/api/idag', '/api/servern', '/api/kalender', '/api/plan', '/api/studier', '/api/mat', '/api/traning', '/api/kyl',
+                      '/api/salja'];
+        const warm = async () => {
+            await navigator.serviceWorker.ready;
+            for (const path of WARM) {
+                if (document.hidden) return;
+                await fetch(path, { headers: { 'X-Jarvis-Token': JARVIS_TOKEN } }).catch(() => {});
+            }
+        };
+        setTimeout(warm, 3000);
+    }
+
+    // Ändringar som gjordes i mobilen medan datorn sov: skicka dem när appen öppnas (se ko.js)
+    if (REMOTE) {
+        Ko.sendNow(JARVIS_TOKEN);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) Ko.sendNow(JARVIS_TOKEN); });
+    }
+
+    // loadToday() körs när chatten visas (högerspalten); chatten är gömd, så inget hämtas i onödan vid start
+</script>
+</body>
+</html>

@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>html { touch-action: manipulation; }</style><script>document.addEventListener('gesturestart', e => e.preventDefault());</script>   <!-- ingen zoom i mobilappen (nyp eller dubbeltryck) -->
+<title>Kyl</title>
+<style>
+    /* Samma stil som sidorna Mat och Träning: serif-rubriker, tunna linjer, en varningsfärg. */
+    :root {
+        --bg: #FBF8F2;
+        --text: #2A2420;
+        --muted: #786C60;
+        --faint: #A89C8E;
+        --line: #E4DCCF;
+        --done: #2A2420;
+        --late: #B5532F;
+        --accent: #C96442;
+        --serif: ui-serif, "New York", "Iowan Old Style", "Charter", "Georgia", serif;
+        --sans: -apple-system, BlinkMacSystemFont, system-ui, "Helvetica Neue", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans);
+                 font-size: 15px; -webkit-font-smoothing: antialiased; }
+    main { max-width: 860px; margin: 0 auto; padding: 44px 32px 64px; }
+    button, input, select { font: inherit; color: inherit; }
+
+    .date { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+    h1 { font-family: var(--serif); font-weight: 400; font-size: 32px; line-height: 1.2;
+         margin: 10px 0 0; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    h2 { font-family: var(--serif); font-weight: 400; font-size: 22px; margin: 0 0 4px; }
+    .sub { color: var(--muted); font-size: 13.5px; margin: 6px 0 0; line-height: 1.5; }
+    section { margin-top: 48px; }
+    section > .sub { margin-bottom: 18px; }
+    .none { color: var(--faint); font-size: 13.5px; padding-top: 2px; }
+
+    input, select { background: none; border: 1px solid var(--line); border-radius: 4px; padding: 7px 8px; min-width: 0; }
+    input:focus, select:focus { border-color: var(--muted); outline: none; }
+    .primary { background: var(--done); color: var(--bg); border: none; border-radius: 4px; padding: 7px 14px; cursor: pointer; }
+    .ghost { background: none; border: 1px solid var(--line); border-radius: 4px; padding: 7px 12px; cursor: pointer; }
+    .ghost:hover { border-color: var(--muted); }
+    .link { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 0; }
+    .link:hover { color: var(--text); }
+    .est { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+           border: 1px solid var(--line); border-radius: 2px; padding: 0 4px; margin-left: 6px; vertical-align: 1px; cursor: help; }
+
+    .row { display: grid; grid-template-columns: 1fr auto auto auto; gap: 14px; align-items: center;
+           border-top: 1px solid var(--line); padding: 12px 0; }
+    .list > .row:last-child, .list > .form:last-child { border-bottom: 1px solid var(--line); }
+    .name { background: none; border: 1px solid transparent; border-radius: 3px; padding: 1px 6px;
+            margin-left: -6px; cursor: pointer; text-align: left; line-height: 1.35; }
+    .name:hover { border-color: var(--line); }
+    .name small { display: block; color: var(--faint); font-size: 12px; }
+    .meta { color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+    .meta.soon { color: var(--late); }
+    .left:empty { background: none; }
+    .left { width: 64px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+    .left i { display: block; height: 100%; background: #8F7E6C; }
+    .btns { display: flex; gap: 6px; }
+
+    .form { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; border-top: 1px solid var(--line); padding: 14px 0 16px; }
+    .form label { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--faint); }
+    .form input, .form select { color: var(--text); font-size: 15px; }   /* inte etikettens grå, lilla text */
+    .form .wide { flex: 1 1 200px; }
+    .form .n { width: 90px; }
+    .form input[type="date"] { -webkit-appearance: none; appearance: none; min-height: 36px; }
+    .add { border-top: 0; padding-top: 0; }
+    /* Kyl, frys och torrvaror: en segmentkontroll som i Hälsa (app.html) */
+    .places { display: inline-flex; background: rgba(120,90,60,.09); border-radius: 9px; padding: 2px; margin-top: 18px; }
+    .places button { border: 0; background: none; border-radius: 7px; padding: 5px 16px; cursor: pointer;
+                     font-size: 13.5px; font-weight: 600; color: var(--muted); }
+    .places button span { font-weight: 400; color: var(--faint); margin-left: 4px; font-variant-numeric: tabular-nums; }
+    .places button[aria-selected="true"] { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(60,40,20,.14); }
+    .where { color: var(--faint); }
+    .foot { color: var(--faint); font-size: 12.5px; line-height: 1.6; margin-top: 56px; }
+
+    :focus-visible { outline: 1px solid var(--text); outline-offset: 2px; }
+    /* Apple-detaljer (se .claude/skills/apple-design): knappar svarar när de trycks ner och fjädrar tillbaka */
+    button { transition: transform .5s linear(0, 0.057, 0.174, 0.312, 0.444, 0.559, 0.658, 0.738, 0.800, 0.850, 0.888,
+             0.916, 0.938, 0.954, 0.966, 0.975, 0.982, 0.987, 0.991, 0.993, 0.995, 0.996, 0.997, 0.998, 1),
+             color .15s, background-color .15s, border-color .15s; -webkit-tap-highlight-color: transparent; }
+    button:active:not(:disabled) { transform: scale(.96); transition-duration: 80ms; }
+    @media (prefers-reduced-motion: reduce) { button:active:not(:disabled) { transform: none; opacity: .7; } }
+
+    /* ---------- Mobilen: grupperade listor som på iPhone ---------- */
+    @media (max-width: 640px) {
+        :root { --card: #FFFFFF; --cardline: rgba(120,90,60,.12);
+                --cardshadow: 0 1px 2px rgba(60,40,20,.05), 0 8px 20px -14px rgba(60,40,20,.25); }
+        main { padding: 18px 16px 56px; }
+        section { margin-top: 40px; }
+        h1 { font-size: 30px; margin-top: 14px; }
+        h2 { font-size: 24px; font-weight: 600; letter-spacing: -0.015em; margin-bottom: 8px; }
+        input, select { font-size: 16px !important; border-radius: 10px !important; background: var(--card) !important; min-height: 42px; }
+        .primary, .ghost { border-radius: 10px; padding: 9px 16px; min-height: 42px; }
+        .list { background: var(--card); border-radius: 14px; box-shadow: var(--cardshadow); overflow: hidden; }
+        /* En rad per vara: namnet överst, under det mängd och bäst före till vänster och knappen till höger */
+        .row { border: 0 !important; padding: 12px 16px; grid-template-columns: 1fr auto; row-gap: 2px; }
+        .row .name { grid-column: 1 / -1; }
+        .row .meta { text-align: left; white-space: normal; line-height: 1.6; }
+        .list > * + * { border-top: 1px solid var(--cardline) !important; }
+        .list > .row:last-child, .list > .form:last-child { border-bottom: 0; }
+        .row .left { display: none; }
+        .form { border: 0; padding: 14px 16px 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
+        .form .wide { grid-column: 1 / -1; }
+        .form .n { width: 100%; }
+        .form input, .form select { width: 100%; }
+        .add { padding: 0; }
+    }
+</style>
+</head>
+<body>
+<main>
+    <div class="date">Hemma</div>
+    <h1 id="headline">…</h1>
+    <p class="sub" id="sub"></p>
+    <div class="places" role="tablist" id="places"></div>
+
+    <section>
+        <div class="list" id="fridge"></div>
+    </section>
+
+    <section id="expired-box" hidden>
+        <h2>Gått ut?</h2>
+        <p class="sub">Bäst före har passerat. Är det fortfarande bra får det två dagar till; annars bort med det.</p>
+        <div class="list" id="expired"></div>
+    </section>
+
+    <section>
+        <h2>Lägg till</h2>
+        <p class="sub" id="add-sub">Det som inte kommer från Hemköp. Tomt bäst före uppskattas.</p>
+        <div class="form add" id="add-form">
+            <label class="wide">Vad<input id="add-name" maxlength="80" placeholder="t.ex. Ägg"></label>
+            <label>Mängd<input id="add-qty" class="n" inputmode="decimal" placeholder="1"></label>
+            <label>Enhet<select id="add-unit"><option value="st">st</option><option value="g">g</option></select></label>
+            <label>Bäst före<input id="add-date" type="date"></label>
+            <button class="primary" data-act="add">Lägg till</button>
+        </div>
+    </section>
+
+    <section id="done-box" hidden>
+        <h2>Nyss slut</h2>
+        <div class="list" id="done"></div>
+    </section>
+
+    <p class="foot">Kvittona hämtas från Hemköp var tredje timme, utan AI. Bäst före är <span class="est" style="margin:0">uppskattat</span>
+        tills du ändrar det. En vara som är kopplad till en rätt eller ett livsmedel minskar när du lägger in det på sidan Mat.
+        Dagen innan något går ut kommer en notis.</p>
+</main>
+
+<script>
+    const JARVIS_TOKEN = '__JARVIS_TOKEN__';
+    const MONTHS = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+    let data = null;
+    let editId = null;       // varan som ändras just nu
+    let place = 'kyl';       // platsen som visas; senast valda sparas (bara en bekvämlighet)
+    try { place = localStorage.getItem('kyl-plats') || 'kyl'; } catch (e) {}
+    const IN_PLACE = { kyl: ['i kylen', 'Kylen är tom'], frys: ['i frysen', 'Frysen är tom'],
+                       skafferi: ['bland torrvarorna', 'Inga torrvaror'] };
+
+    function esc(s) {
+        return String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    }
+    const num = x => String(Math.round(x * 10) / 10).replace('.', ',');
+    function qtyText(v) {
+        if (v.enhet === 'g') {
+            const big = v.start_mangd >= 1000;
+            const show = x => big ? num(x / 1000) + ' kg' : Math.round(x) + ' g';
+            return v.mangd < v.start_mangd ? `${show(v.mangd)} kvar` : show(v.mangd);
+        }
+        return `${num(v.mangd)} st`;
+    }
+    function whenText(v) {
+        const d = v.dagar_kvar;
+        if (d < 0) return `gick ut för ${-d} ${-d === 1 ? 'dag' : 'dagar'} sedan`;
+        if (d === 0) return 'går ut idag';
+        if (d === 1) return 'går ut imorgon';
+        if (d < 14) return `om ${d} dagar`;
+        const date = new Date(v.basta_fore + 'T12:00:00');
+        const year = date.getFullYear() !== new Date(data.idag + 'T12:00:00').getFullYear() ? ' ' + date.getFullYear() : '';
+        return `${date.getDate()} ${MONTHS[date.getMonth()]}${year}`;
+    }
+
+    async function api(path, body) {
+        const res = await fetch(path, {
+            method: body ? 'POST' : 'GET',
+            headers: { 'X-Jarvis-Token': JARVIS_TOKEN, 'Content-Type': 'application/json' },
+            body: body ? JSON.stringify(body) : undefined
+        });
+        if (!res.ok) {
+            let msg = await res.text();
+            try { msg = JSON.parse(msg).error || msg; } catch (e) { /* vanlig text */ }
+            throw new Error(msg);
+        }
+        return res.json();
+    }
+
+    async function load() {
+        try {
+            render(await api('/api/kyl'));
+        } catch (e) {
+            document.getElementById('headline').textContent = 'Kunde inte läsa kylen.';
+        }
+    }
+
+    // Ändringar kräver datorn (köas inte i mobilen)
+    async function post(action, body) {
+        try {
+            render(await api('/api/kyl/' + action, body));
+            return true;
+        } catch (e) {
+            alert(e instanceof TypeError ? 'Bengan sover – det här går först när datorn är vaken.'
+                                         : 'Kunde inte spara: ' + e.message);
+            return false;
+        }
+    }
+
+    function render(d) {
+        data = d;
+        if (!d.platser[place]) place = 'kyl';
+        const here = d.kylen.filter(v => v.plats === place);
+        const n = here.length;
+        const soon = here.filter(v => v.dagar_kvar <= 2);
+        document.getElementById('places').innerHTML = Object.entries(d.platser).map(([k, name]) =>
+            `<button role="tab" data-place="${k}" aria-selected="${k === place}">${name}<span>${d.kylen.filter(v => v.plats === k).length}</span></button>`).join('');
+        document.getElementById('headline').textContent = n ? `${n} ${n === 1 ? 'vara' : 'varor'} ${IN_PLACE[place][0]}` : IN_PLACE[place][1];
+        document.getElementById('sub').textContent = soon.length
+            ? `Går ut snart: ${soon.map(v => v.namn).join(', ')}`
+            : (n ? 'Inget går ut de närmaste två dagarna.' : 'Nya köp från Hemköp dyker upp här av sig själva.');
+        document.getElementById('add-sub').textContent = `Det som inte kommer från Hemköp läggs ${IN_PLACE[place][0]}. Tomt bäst före uppskattas.`;
+
+        document.getElementById('fridge').innerHTML = here.map(v => v.id === editId ? editForm(v) : row(v, 'kylen')).join('');
+        document.getElementById('expired-box').hidden = !d.gatt_ut.length;
+        document.getElementById('expired').innerHTML = d.gatt_ut.map(v => v.id === editId ? editForm(v) : row(v, 'gatt_ut')).join('');
+        document.getElementById('done-box').hidden = !d.slut.length;
+        document.getElementById('done').innerHTML = d.slut.map(v => row(v, 'slut')).join('');
+    }
+
+    function row(v, where) {
+        const pct = v.start_mangd ? Math.max(0, Math.min(100, 100 * v.mangd / v.start_mangd)) : 100;
+        const away = where !== 'kylen' && v.plats !== place ? `<span class="where">${esc(data.platser[v.plats])} · </span>` : '';
+        const linked = v.ratt ? `kopplad till ${esc(v.ratt)}${v.per_portion ? ` · ${num(v.per_portion)} ${v.enhet} per portion` : ''}` : (v.kalla === 'hemköp' ? 'från Hemköp' : '');
+        const est = v.uppskattat ? '<span class="est" title="Uppskattat från vad det är. Tryck på namnet för att ändra.">uppskattat</span>' : '';
+        let btns = '';
+        if (where === 'kylen') btns = `<button class="ghost" data-act="slut" data-id="${v.id}">Slut</button>`;
+        if (where === 'gatt_ut') btns = `<button class="ghost" data-act="behall" data-id="${v.id}">Fortfarande bra</button>
+                                         <button class="ghost" data-act="slut" data-id="${v.id}">Slängd</button>`;
+        if (where === 'slut') btns = `<button class="link" data-act="kylen" data-id="${v.id}">Ångra</button>`;
+        return `<div class="row">
+            <button class="name" data-act="edit" data-id="${v.id}" ${where === 'slut' ? 'disabled' : ''}>${esc(v.namn)}${linked || away ? `<small>${away}${linked}</small>` : ''}</button>
+            ${v.enhet === 'g' && where === 'kylen' ? `<span class="left" title="${Math.round(pct)} % kvar"><i style="width:${pct}%"></i></span>` : '<span class="left"></span>'}
+            <span class="meta ${where !== 'slut' && v.dagar_kvar <= 1 ? 'soon' : ''}">${qtyText(v)} · ${where === 'slut' ? 'slut' : whenText(v)}${where !== 'slut' ? est : ''}</span>
+            <span class="btns">${btns}</span>
+        </div>`;
+    }
+
+    function editForm(v) {
+        const first = v.forslag || [];
+        const rest = data.ratter.filter(r => !first.includes(r) && r !== v.ratt);
+        const opt = r => `<option value="${esc(r)}" ${r === v.ratt ? 'selected' : ''}>${esc(r)}</option>`;
+        const options = `<option value="">Ingen</option>`
+            + (v.ratt ? opt(v.ratt) : '')
+            + (first.length ? `<optgroup label="Liknar">${first.map(opt).join('')}</optgroup>` : '')
+            + `<optgroup label="Alla">${rest.map(opt).join('')}</optgroup>`;
+        return `<div class="form" data-form="${v.id}">
+            <label class="wide">Vad${v.kvittonamn ? ` (på kvittot: ${esc(v.kvittonamn)})` : ''}<input data-f="namn" maxlength="80" value="${esc(v.namn)}"></label>
+            <label>Kvar (${v.enhet})<input data-f="mangd" class="n" inputmode="decimal" value="${num(v.mangd)}"></label>
+            <label>Bäst före<input data-f="basta_fore" type="date" value="${v.basta_fore}"></label>
+            <label title="Till frysen: håller tre månader. Ut ur frysen: tinat, så bara några dagar.">Var<select data-f="plats">${Object.entries(data.platser).map(([k, name]) =>
+                `<option value="${k}" ${k === v.plats ? 'selected' : ''}>${name}</option>`).join('')}</select></label>
+            <label class="wide">Koppla till rätt eller livsmedel<select data-f="ratt">${options}</select></label>
+            <label title="Om varan bara är en del av rätten: hur mycket av den en portion tar. Tomt = hela portionen.">Går åt per portion (${v.enhet})<input data-f="per_portion" class="n" inputmode="decimal" placeholder="hela" value="${v.per_portion ? num(v.per_portion) : ''}"></label>
+            <button class="primary" data-act="save" data-id="${v.id}">Spara</button>
+            <button class="ghost" data-act="cancel">Avbryt</button>
+        </div>`;
+    }
+
+    document.getElementById('places').addEventListener('click', ev => {
+        const b = ev.target.closest('button[data-place]');
+        if (!b) return;
+        place = b.dataset.place;
+        try { localStorage.setItem('kyl-plats', place); } catch (e) {}
+        editId = null;
+        render(data);
+    });
+
+    document.addEventListener('click', async ev => {
+        const el = ev.target.closest('button[data-act]');
+        if (!el) return;
+        const act = el.dataset.act, id = el.dataset.id;
+        if (act === 'edit') { editId = id; render(data); }
+        else if (act === 'cancel') { editId = null; render(data); }
+        else if (act === 'save') {
+            const form = document.querySelector(`[data-form="${id}"]`);
+            const f = k => form.querySelector(`[data-f="${k}"]`).value;
+            const old = [...data.kylen, ...data.gatt_ut].find(v => v.id === id);
+            const body = { id, namn: f('namn'), mangd: f('mangd').replace(',', '.') };
+            if (f('basta_fore') !== old.basta_fore) body.basta_fore = f('basta_fore');
+            if (f('ratt') !== (old.ratt || '')) body.ratt = f('ratt');
+            if (f('plats') !== old.plats) body.plats = f('plats');
+            const per = f('per_portion').replace(',', '.');
+            if (per !== (old.per_portion ? String(old.per_portion) : '')) body.per_portion = per;
+            el.disabled = true;
+            if (await post('andra', body)) { editId = null; render(data); }
+            el.disabled = false;
+        } else if (act === 'add') {
+            const name = document.getElementById('add-name').value.trim();
+            if (!name) return document.getElementById('add-name').focus();
+            el.disabled = true;
+            const ok = await post('ny', {
+                namn: name,
+                mangd: document.getElementById('add-qty').value.replace(',', '.') || 1,
+                enhet: document.getElementById('add-unit').value,
+                basta_fore: document.getElementById('add-date').value,
+                plats: place,
+            });
+            el.disabled = false;
+            if (ok) ['add-name', 'add-qty', 'add-date'].forEach(i => document.getElementById(i).value = '');
+        } else if (['slut', 'behall', 'kylen'].includes(act)) {
+            el.disabled = true;
+            await post(act, { id });
+        }
+    });
+
+    load();
+</script>
+</body>
+</html>

@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>html { touch-action: manipulation; }</style><script>document.addEventListener('gesturestart', e => e.preventDefault());</script>   <!-- ingen zoom i mobilappen (nyp eller dubbeltryck) -->
+<title>Mat</title>
+<style>
+    /* Samma lugna stil som Studiecoach: serif-rubriker, tunna linjer, en varningsfärg. */
+    :root {
+        --bg: #FBF8F2;
+        --text: #2A2420;
+        --muted: #786C60;
+        --faint: #A89C8E;
+        --line: #E4DCCF;
+        --done: #2A2420;
+        --late: #B5532F;
+        --accent: #C96442;
+        --serif: ui-serif, "New York", "Iowan Old Style", "Charter", "Georgia", serif;
+        --sans: -apple-system, BlinkMacSystemFont, system-ui, "Helvetica Neue", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans);
+                 font-size: 15px; -webkit-font-smoothing: antialiased; }
+    main { max-width: 860px; margin: 0 auto; padding: 44px 32px 64px; }
+    button, input, textarea { font: inherit; color: inherit; }
+
+    .date { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+    .head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+    h1 { font-family: var(--serif); font-weight: 400; font-size: 32px; line-height: 1.2;
+         margin: 10px 0 0; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+    h2 { font-family: var(--serif); font-weight: 400; font-size: 22px; margin: 0 0 4px; }
+    .sub { color: var(--muted); font-size: 13.5px; margin: 6px 0 0; }
+    .sub.over { color: var(--late); }
+    .sub .macros { display: block; margin-top: 3px; color: var(--muted); }
+    .bar { height: 8px; background: #EDE5D9; border-radius: 4px; margin: 14px 0 0; overflow: hidden; }
+    .bar i { display: block; height: 8px; border-radius: 4px; background: var(--accent); max-width: 100%;
+             transition: width .6s linear(0, 0.057, 0.174, 0.312, 0.444, 0.559, 0.658, 0.738, 0.800, 0.850, 0.888,
+                         0.916, 0.938, 0.954, 0.966, 0.975, 0.982, 0.987, 0.991, 0.993, 0.995, 0.996, 0.997, 0.998, 1); }
+    .bar.over i { background: var(--late); }
+
+    .nav { margin-left: auto; display: flex; gap: 2px; }
+    .nav button, .chip { background: none; border: 1px solid transparent; border-radius: 4px;
+                         color: var(--muted); padding: 3px 9px; cursor: pointer; font-size: 13px; }
+    .nav button:hover, .chip:hover { border-color: var(--line); color: var(--text); }
+    .nav button.on, .chip.on { color: var(--text); border-color: var(--muted); }
+
+    section { margin-top: 56px; }
+    h2 + .controls, h2 + .sub { margin-top: 10px; }
+
+    /* --- Dagens måltider --- */
+    .meal { display: grid; grid-template-columns: 96px 1fr; gap: 16px;
+            border-top: 1px solid var(--line); padding: 15px 0; }
+    .meal:last-child { border-bottom: 1px solid var(--line); }
+    .meal .when { color: var(--muted); font-size: 13.5px; padding-top: 2px; text-transform: capitalize; }
+    /* Dra en rad till en annan måltid */
+    .entry > span:first-child { cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    .entry.dragging { opacity: .35; }
+    .meal.drop { background: rgba(185, 90, 60, .08); outline: 2px dashed var(--muted); outline-offset: -2px; border-radius: 6px; }
+    .drag-ghost { position: fixed; z-index: 50; pointer-events: none; padding: 8px 12px; border-radius: 8px;
+        background: var(--bg, #fff); border: 1px solid var(--muted); box-shadow: 0 8px 24px rgba(0,0,0,.18);
+        font-size: 14px; max-width: 70vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .entry { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: baseline;
+             padding: 3px 0; }
+    .entry .kcal { color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .entry .x { background: none; border: none; color: var(--faint); cursor: pointer; padding: 0 2px;
+                font-size: 15px; line-height: 1; }
+    .entry .x:hover { color: var(--late); }
+    .none { color: var(--faint); font-size: 13.5px; padding-top: 2px; }
+
+    /* --- Lägg in --- */
+    .controls { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 10px 0 16px; }
+    .group { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+    .group .label { font-size: 12px; color: var(--faint); margin-right: 6px; }
+    .dishes { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+    .dish { text-align: left; background: none; border: 1px solid var(--line); border-radius: 4px;
+            padding: 10px 12px; cursor: pointer; line-height: 1.35; }
+    .dish:hover { border-color: var(--muted); }
+    .dish .n { display: block; }
+    .dish .k { display: block; color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+    .custom { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
+    input, textarea { background: none; border: 1px solid var(--line); border-radius: 4px;
+                      padding: 7px 10px; min-width: 0; }
+    input:focus, textarea:focus { border-color: var(--muted); outline: none; }
+    .custom .name { flex: 1 1 200px; }
+    .custom .num { width: 96px; }
+    .primary { background: var(--done); color: var(--bg); border: none; border-radius: 4px;
+               padding: 7px 14px; cursor: pointer; }
+
+    /* --- Veckan framåt --- */
+    .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 12px; }
+    .d { background: none; border: 1px solid var(--line); border-radius: 4px; padding: 8px;
+         text-align: left; cursor: pointer; min-height: 84px; display: flex; flex-direction: column; gap: 3px; }
+    .d:hover { border-color: var(--muted); }
+    .d.on { border-color: var(--text); }
+    .d .w { font-size: 12px; color: var(--muted); text-transform: capitalize; }
+    .d .k { font-variant-numeric: tabular-nums; }
+    .d .k.zero { color: var(--faint); }
+    .d .names { font-size: 11.5px; color: var(--muted); line-height: 1.3; overflow-wrap: anywhere; }
+
+    /* --- Ny rätt --- */
+    details { margin-top: 44px; border-top: 1px solid var(--line); padding-top: 16px; }
+    summary { cursor: pointer; font-family: var(--serif); font-size: 20px; }
+    textarea { width: 100%; min-height: 170px; margin: 12px 0 8px; font-family: ui-monospace, Menlo, monospace;
+               font-size: 13px; line-height: 1.5; }
+    pre { background: #F3EEE6; border: 1px solid var(--line); border-radius: 4px; padding: 12px;
+          font-size: 12.5px; white-space: pre-wrap; color: var(--muted); }
+    .msg { font-size: 13.5px; margin-left: 10px; }
+    .msg.err { color: var(--late); }
+
+    /* --- Sök livsmedel --- */
+    .search { margin-top: 32px; }
+    .search .row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .search .q { flex: 1 1 260px; }
+    .results { margin-top: 8px; }
+    .hit { display: grid; grid-template-columns: 1fr auto; gap: 14px; width: 100%; text-align: left;
+           background: none; border: none; border-top: 1px solid var(--line); padding: 9px 2px; cursor: pointer; }
+    .hit:last-child { border-bottom: 1px solid var(--line); }
+    .hit:hover .hn { text-decoration: underline; text-decoration-color: var(--faint); }
+    .hit .hq { color: var(--faint); font-size: 12.5px; margin-left: 6px; }
+    .hit .hv { color: var(--muted); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .picked { border: 1px solid var(--muted); border-radius: 4px; padding: 12px 14px; margin-top: 8px; }
+    .picked .pn { margin-bottom: 10px; }
+    .picked .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .picked .grams { width: 90px; }
+    .picked .calc { color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+    .picked label { color: var(--muted); font-size: 13.5px; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .link { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 0; }
+    .link:hover { color: var(--text); }
+
+    /* Mängd på en inlagd rad, och att ändra rätter */
+    .entry { grid-template-columns: 1fr auto auto auto; }
+    .amount { background: none; border: 1px solid transparent; border-radius: 3px; color: var(--muted);
+              font-size: 13px; padding: 1px 6px; cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .amount:hover { border-color: var(--line); color: var(--text); }
+    .amount-input { width: 74px; padding: 2px 6px; font-size: 13px; }
+    .dish .g { color: var(--faint); }
+    .dishes.editing .dish { border-style: dashed; }
+    .dishes.editing .dish:hover { border-color: var(--text); }
+    .dish-head { display: flex; align-items: baseline; gap: 12px; margin: 0 0 8px; }
+    .dish-head .link { margin-left: auto; }
+    .cats { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 10px; }
+    .cats .c { color: var(--faint); font-size: 12px; margin-left: 4px; }
+    .link.on { color: var(--text); }
+    .edit { border: 1px solid var(--muted); border-radius: 4px; padding: 14px; margin-top: 10px; }
+    .edit .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 10px 0 12px; }
+    .edit label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--faint); }
+    .edit .full { width: 100%; color: var(--text); font-size: 15px; }
+    .edit .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .danger { background: none; border: 1px solid #E8C3B2; color: var(--late); border-radius: 4px;
+              padding: 7px 12px; cursor: pointer; margin-left: auto; }
+    .danger:hover { border-color: var(--late); }
+    .ghost { background: none; border: 1px solid var(--line); border-radius: 4px; padding: 7px 12px; cursor: pointer; }
+    @media (max-width: 640px) { .edit .grid { grid-template-columns: repeat(2, 1fr); } }
+
+    .nutr { background: none; border: 1px solid transparent; border-radius: 3px; padding: 1px 6px; cursor: pointer; }
+    .nutr:hover { border-color: var(--line); color: var(--text); }
+    .tag-small { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+                 border: 1px solid var(--line); border-radius: 2px; padding: 0 4px; margin-left: 8px; vertical-align: 1px; cursor: help; }
+    .nutr-edit { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 8px 0 10px; }
+    .nutr-edit label { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--faint); }
+    .nutr-edit input { width: 92px; color: var(--text); }
+    .nutr-buttons { display: flex; gap: 6px; }
+    .est { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--late);
+           border: 1px solid #E8C3B2; border-radius: 2px; padding: 0 4px; margin-left: 8px; vertical-align: 1px; cursor: help; }
+
+    /* Sökrutan bland rätterna, − och + på raderna, Justera */
+    .find { width: 100%; margin: 0 0 10px; }
+    .qty { display: inline-flex; align-items: center; gap: 1px; }
+    .step { background: none; border: 1px solid transparent; border-radius: 50%; width: 22px; height: 22px; padding: 0;
+            color: var(--faint); cursor: pointer; font-size: 15px; line-height: 1; }
+    .step:hover:not(:disabled) { border-color: var(--line); color: var(--text); }
+    .step:disabled { opacity: .3; cursor: default; }
+    .adj { font-size: 12px; margin-left: 10px; color: var(--faint); }
+    .adjust { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; margin: 4px 0 10px; }
+    .adj-help { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); }
+    .adj-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 0; font-size: 13.5px; }
+    .adj-row .adj-name { flex: 1 1 140px; }
+    .adj-row.extra .adj-name { color: var(--muted); }
+    .adj-row input { width: 76px; padding: 3px 6px; }
+    .adj-row select { max-width: 220px; font: inherit; font-size: 13px; color: var(--muted); background: none;
+                      border: 1px solid var(--line); border-radius: 4px; padding: 3px 4px; }
+    .adj-sum { font-size: 13px; color: var(--muted); margin: 8px 0; font-variant-numeric: tabular-nums; }
+    .adj-sum.err { color: var(--late); }
+
+    .footer { margin-top: 32px; font-size: 12.5px; color: var(--faint); line-height: 1.6; }
+    :focus-visible { outline: 1px solid var(--text); outline-offset: 2px; }
+
+    @media (max-width: 640px) {
+        main { padding: 28px 16px 48px; }
+        h1 { font-size: 26px; }
+        .meal { grid-template-columns: 1fr; gap: 4px; }
+        .days { grid-template-columns: repeat(4, 1fr); }
+    }
+    .entry.waiting { opacity: .75; font-style: italic; }
+    .entry.removed { opacity: .4; text-decoration: line-through; }
+    /* Apple-detaljer (se .claude/skills/apple-design): knappar svarar när de trycks ner och fjädrar tillbaka */
+    h1 { letter-spacing: -0.02em; }
+    button { transition: transform .5s linear(0, 0.057, 0.174, 0.312, 0.444, 0.559, 0.658, 0.738, 0.800, 0.850, 0.888,
+             0.916, 0.938, 0.954, 0.966, 0.975, 0.982, 0.987, 0.991, 0.993, 0.995, 0.996, 0.997, 0.998, 1),
+             color .15s, background-color .15s, border-color .15s; -webkit-tap-highlight-color: transparent; }
+    button:active:not(:disabled) { transform: scale(.96); transition-duration: 80ms; }
+    @media (prefers-reduced-motion: reduce) { button:active:not(:disabled) { transform: none; opacity: .7; } .bar i { transition: none; } }
+
+    /* ---------- Mobilen: som en iPhone-app (grupperade listor, tydliga val, kort) ---------- */
+    @media (max-width: 640px) {
+        :root { --card: #FFFFFF; --cardline: rgba(120,90,60,.12);
+                --cardshadow: 0 1px 2px rgba(60,40,20,.05), 0 8px 20px -14px rgba(60,40,20,.25); }
+        main { padding: 18px 16px 56px; }
+        section { margin-top: 44px; }
+        h2 { font-size: 24px; font-weight: 600; letter-spacing: -0.015em; margin-bottom: 12px; }
+        input, textarea, select { font-size: 16px !important; border-radius: 10px !important; background: var(--card) !important; }
+        .primary, .ghost, .danger { border-radius: 10px; padding: 9px 16px; }
+
+        /* Överst: dagens kalorier som ett kort */
+        .head { margin-bottom: 4px; }
+        .nav button { border-radius: 999px; padding: 4px 12px; }
+        h1 { font-size: 30px; margin-top: 14px; }
+        .bar { height: 10px; border-radius: 5px; margin-top: 16px; }
+        .bar i { height: 10px; border-radius: 5px; }
+
+        /* Måltiderna: rubrik ovanför, raderna i ett vitt kort med tunna linjer emellan */
+        .meal { display: block; border: 0 !important; padding: 0; margin-top: 26px; }
+        .meal .when { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+                      padding: 0 4px 8px; color: var(--muted); }
+        .meal > div:last-child { background: var(--card); border-radius: 14px; box-shadow: var(--cardshadow); overflow: hidden; }
+        .meal .none { padding: 12px 14px; }
+        .entry { grid-template-columns: auto auto 1fr auto; column-gap: 4px; row-gap: 1px; align-items: center;
+                 padding: 13px 8px 13px 16px; }
+        .entry + .entry { border-top: 1px solid var(--cardline); }
+        .entry > span:first-child { grid-column: 1 / 4; grid-row: 1; line-height: 1.3; }
+        .entry .qty { grid-column: 1; grid-row: 2; margin-left: -6px; }
+        .entry .amount { font-size: 13px; }
+        .step { width: 30px; height: 30px; font-size: 18px; color: var(--muted); }
+        .step:active:not(:disabled) { background: #F6EEE6; }
+        .adjust { margin: 0 12px 12px; background: #FBF7F1; }
+        .adj-row select { max-width: 100%; flex: 1 1 100%; }
+        .entry .kcal { grid-column: 2; grid-row: 2; font-size: 13px; }
+        .entry .x { grid-column: 4; grid-row: 1 / 3; width: 36px; height: 36px; border-radius: 50%; font-size: 18px; }
+        .entry .x:active { background: #F6EEE6; }
+
+        /* Val (måltid, antal dagar, flikar): piller som kan rullas i sidled */
+        .controls { gap: 14px; margin: 6px 0 22px; }
+        .group { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px; max-width: 100%; }
+        .group::-webkit-scrollbar, .cats::-webkit-scrollbar { display: none; }
+        .cats { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px; }
+        .chip { border-radius: 999px; padding: 6px 13px; font-size: 14px; white-space: nowrap; flex-shrink: 0;
+                background: #EFE8DE; border-color: transparent; color: var(--text); }
+        .chip.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+
+        /* Rätterna: en grupperad lista (ett kort, tunna linjer emellan) i stället för många kort */
+        .dish-head { margin-top: 4px; }
+        .cats { margin-bottom: 14px; }
+        .dishes { grid-template-columns: 1fr; gap: 0; background: var(--card); border-radius: 14px;
+                  box-shadow: var(--cardshadow); overflow: hidden; }
+        .dish { background: none; border: 0; border-radius: 0; padding: 14px 16px; }
+        .dish + .dish { border-top: 1px solid var(--cardline); }
+        .dish:active { background: #F8F1E8; }
+        .dishes.editing .dish { border-style: none; box-shadow: inset 3px 0 0 var(--muted); }
+
+        /* Något annat: namnet på en egen rad, sedan kcal, protein och knappen */
+        .custom { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 24px; }
+        .custom .name { grid-column: 1 / -1; }
+        .custom .num { width: 100%; }
+        .custom input { min-height: 44px; }
+        .search { margin-top: 28px; }
+        .search .row { gap: 10px; }
+        .search input { min-height: 44px; }
+
+        /* Veckan framåt: en rad per dag i stället för smala kolumner */
+        .days { grid-template-columns: 1fr; gap: 0; background: var(--card); border-radius: 14px;
+                box-shadow: var(--cardshadow); overflow: hidden; }
+        .d { display: grid; grid-template-columns: 64px 1fr auto; column-gap: 10px; align-items: baseline;
+             border: 0; border-radius: 0; min-height: 0; padding: 12px 14px; }
+        .d + .d { border-top: 1px solid var(--cardline); }
+        .d .w { grid-column: 1; grid-row: 1; font-size: 14px; color: var(--text); font-weight: 500; }
+        .d .names { grid-column: 2; grid-row: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+                    font-size: 13px; overflow-wrap: normal; }
+        .d .k { grid-column: 3; grid-row: 1; font-weight: 600; }
+        .d.on { background: #F8F1E8; }
+
+        .hit { padding: 12px 4px; }
+        .picked, .edit { border-radius: 14px; background: var(--card); border-color: transparent; box-shadow: var(--cardshadow); }
+        details { border-top: 0; }
+    }
+</style>
+</head>
+<body>
+<main>
+    <div class="head">
+        <div class="date" id="date"></div>
+        <div class="nav">
+            <button data-shift="-1" aria-label="Föregående dag">‹</button>
+            <button data-shift="0" id="today-btn">Idag</button>
+            <button data-shift="1" aria-label="Nästa dag">›</button>
+        </div>
+    </div>
+    <h1 id="headline">Läser matdagboken…</h1>
+    <p class="sub" id="sub"></p>
+    <div class="bar" id="bar"><i></i></div>
+
+    <section id="meals"></section>
+
+    <section>
+        <h2>Lägg in</h2>
+        <div class="controls">
+            <div class="group" id="meal-choice"><span class="label">Måltid</span></div>
+            <div class="group" id="days-choice"><span class="label">Antal dagar</span></div>
+        </div>
+        <div class="dish-head">
+            <span class="label" style="font-size:12px;color:var(--faint)">Dina rätter</span>
+            <button class="link" id="edit-toggle">Ändra rätter</button>
+        </div>
+        <input class="find" id="find" type="search" placeholder="Sök bland dina rätter, t.ex. kvarg" maxlength="60" autocomplete="off">
+        <div class="cats" id="cats"></div>
+        <div class="dishes" id="dishes"></div>
+        <div id="edit-box"></div>
+        <form class="custom" id="custom">
+            <input class="name" name="namn" placeholder="Något annat, t.ex. Kebab" maxlength="80" required>
+            <input class="num" name="kcal" type="number" min="1" max="5000" placeholder="kcal" required>
+            <input class="num" name="protein" type="number" min="0" max="500" placeholder="protein g">
+            <button class="primary">Lägg till</button>
+        </form>
+
+        <div class="search">
+            <form class="row" id="search-form">
+                <input class="q" id="q" placeholder="Sök livsmedel, t.ex. garant kvarg" maxlength="60" autocomplete="off">
+                <button class="primary">Sök</button>
+            </form>
+            <div id="picked"></div>
+            <div class="results" id="results"></div>
+            <p class="sub" style="font-size:12.5px">Värdena kommer från förpackningarna via Open Food Facts.
+                Bara söktexten skickas ut.</p>
+        </div>
+    </section>
+
+    <section>
+        <h2>Veckan framåt</h2>
+        <p class="sub">Klicka på en dag för att se eller ändra den.</p>
+        <div class="days" id="days"></div>
+    </section>
+
+    <details id="new-dish">
+        <summary>Ny rätt</summary>
+        <p class="sub">Klistra in blocket från receptprojektet. Det sparas i Obsidian
+            (<code>Jarvis/Mat/</code>), där du kan rätta siffrorna när du vill.</p>
+        <textarea id="dish-text" spellcheck="false" placeholder="---
+namn: Kyckling med ris och currysås
+portioner: 4
+kcal: 650
+protein: 42
+kolhydrater: 70
+fett: 18
+---"></textarea>
+        <button class="primary" id="save-dish">Spara rätten</button><span class="msg" id="dish-msg"></span>
+        <p class="sub" style="margin-top:22px">I Claude-appen på Macen kan receptprojektet spara direkt:
+            säg "spara den" så används verktyget <code>spara_ratt</code>. På webben eller i mobilen,
+            lägg till det här i projektets instruktioner och klistra in blocket ovan:</p>
+        <pre>Avsluta varje recept med ett block i exakt det här formatet, så att jag kan klistra in det i Bengan.
+Siffrorna gäller EN portion och avrundas till heltal.
+
+---
+namn: (rättens namn)
+portioner: (antal portioner receptet ger)
+kcal: (per portion)
+protein: (gram per portion)
+kolhydrater: (gram per portion)
+fett: (gram per portion)
+---</pre>
+    </details>
+
+    <p class="footer">
+        Mat du loggar från mobilen (genvägen "Logga mat") läggs in inom någon minut och märks
+        "uppskattad". Planerade matlådor räknas med tills du tar bort dem. Dagsmålet ställs in med KCAL_MAL
+        (och PROTEIN_MAL) i .env. Allt sparas bara på din dator.
+    </p>
+</main>
+
+<script src="/ko.js"></script>
+<script>
+    const JARVIS_TOKEN = '__JARVIS_TOKEN__';
+    const MONTHS = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+    const DAYS = ['sön', 'mån', 'tis', 'ons', 'tor', 'fre', 'lör'];
+    const DAY_LONG = ['söndag', 'måndag', 'tisdag', 'onsdag', 'torsdag', 'fredag', 'lördag'];
+    const fmt = n => Math.round(n).toLocaleString('sv-SE');
+
+    let data = null;
+    let day = null;          // datumet som visas, 'ÅÅÅÅ-MM-DD'
+    let meal = guessMeal();
+    let days = 1;
+    let category = null;     // fliken bland rätterna
+    try { category = localStorage.getItem('mat-kategori'); } catch (e) {}
+
+    function esc(s) {
+        return String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    }
+    function asDate(iso) { return new Date(iso + 'T12:00:00'); }
+    function iso(d) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    function guessMeal() {
+        const h = new Date().getHours();
+        return h < 10 ? 'frukost' : h < 14 ? 'lunch' : h < 20 ? 'middag' : 'mellanmål';
+    }
+
+    async function api(path, body) {
+        const res = await fetch(path, {
+            method: body ? 'POST' : 'GET',
+            headers: { 'X-Jarvis-Token': JARVIS_TOKEN, 'Content-Type': 'application/json' },
+            body: body ? JSON.stringify(body) : undefined
+        });
+        if (!res.ok) {
+            let msg = await res.text();
+            try { msg = JSON.parse(msg).error || msg; } catch (e) { /* vanlig text */ }
+            throw new Error(msg);
+        }
+        return res.json();
+    }
+
+    function dayWord(d) {
+        const diff = Math.round((asDate(d) - asDate(data.today)) / 86400000);
+        return {0: 'Idag', 1: 'Imorgon', '-1': 'Igår'}[diff] || '';
+    }
+
+    function render(d) {
+        data = d;
+        day = d.date;
+        const date = asDate(day);
+        const word = dayWord(day);
+        document.getElementById('date').textContent =
+            `${word ? word + ' · ' : ''}${DAY_LONG[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]}`;
+        document.getElementById('today-btn').classList.toggle('on', day === d.today);
+
+        const t = d.totals, g = d.goal;
+        document.getElementById('headline').textContent = `${fmt(t.kcal)} av ${fmt(g.kcal)} kcal`;
+        const sub = document.getElementById('sub');
+        // Två rader: hur mycket som är kvar, och näringen under
+        sub.innerHTML = (d.left >= 0 ? `${fmt(d.left)} kcal kvar` : `${fmt(-d.left)} kcal över målet`) +
+            (g.training ? ` · målet är ${fmt(g.base)} + ${fmt(g.training)} från träningen` : '') +
+            `<span class="macros">${fmt(t.protein)}${g.protein ? ' av ' + fmt(g.protein) : ''} g protein` +
+            ` · ${fmt(t.kolhydrater)} g kolhydrater · ${fmt(t.fett)} g fett</span>`;
+        sub.classList.toggle('over', d.left < 0);
+        const bar = document.getElementById('bar');
+        bar.classList.toggle('over', d.left < 0);
+        bar.firstElementChild.style.width = Math.min(100, 100 * t.kcal / g.kcal) + '%';
+
+        document.getElementById('meals').innerHTML = d.meals.map(m => `
+            <div class="meal" data-drop="${esc(m.name)}">
+                <div class="when">${esc(m.name)}</div>
+                <div>${m.entries.length ? m.entries.map(e => `
+                    <div class="entry" data-entry="${esc(e.id)}" data-from="${esc(m.name)}">
+                        <span title="Dra till en annan måltid för att flytta">${esc(e.namn)}${entryTag(e)}${canAdjust(e)
+                            ? `<button class="link adj" data-adjust="${esc(e.id)}" title="Ändra en del av rätten, t.ex. mer kyckling, eller lägg till något extra">Justera</button>` : ''}</span>
+                        <span class="qty"><button class="step" data-step="-0.5" data-id="${esc(e.id)}" aria-label="En halv portion mindre"
+                            ${(e.portioner || 1) <= 0.5 ? 'disabled' : ''}>−</button><button class="amount" data-amount="${esc(e.id)}" title="Ändra hur mycket (gram eller portioner)">${esc(amountText(e))}</button><button class="step" data-step="0.5" data-id="${esc(e.id)}" aria-label="En halv portion mer">+</button></span>
+                        <button class="kcal nutr" data-nutr="${esc(e.id)}" title="Ändra kalorier, protein, kolhydrater och fett">${fmt(e.kcal)} kcal · ${fmt(e.protein)} g</button>
+                        <button class="x" data-remove="${esc(e.id)}" title="Ta bort" aria-label="Ta bort ${esc(e.namn)}">×</button>
+                    </div>`).join('') : '<div class="none">–</div>'}
+                </div>
+            </div>`).join('');
+        markQueued(d);
+
+        document.getElementById('meal-choice').innerHTML = '<span class="label">Måltid</span>' +
+            d.meal_names.map(n => `<button class="chip ${n === meal ? 'on' : ''}" data-meal="${n}">${n}</button>`).join('');
+        document.getElementById('days-choice').innerHTML = '<span class="label">Antal dagar</span>' +
+            [1, 2, 3, 4, 5].map(n => `<button class="chip ${n === days ? 'on' : ''}" data-days="${n}"
+                title="${n === 1 ? 'Bara den här dagen' : `Matlåda: ${n} dagar i rad från den här dagen`}">${n}</button>`).join('');
+
+        const box = document.getElementById('dishes');
+        box.classList.toggle('editing', editing);
+        document.getElementById('edit-toggle').classList.toggle('on', editing);
+        document.getElementById('edit-toggle').textContent = editing ? 'Klar' : 'Ändra rätter';
+        renderDishes();
+        if (editId && !d.dishes.some(x => x.id === editId)) closeEdit();
+
+        document.getElementById('days').innerHTML = d.upcoming.map(u => {
+            const dd = asDate(u.date);
+            return `<button class="d ${u.date === day ? 'on' : ''}" data-go="${u.date}">
+                <span class="w">${u.date === d.today ? 'idag' : DAYS[dd.getDay()] + ' ' + dd.getDate()}</span>
+                <span class="k ${u.kcal ? '' : 'zero'}">${u.kcal ? fmt(u.kcal) : '–'}</span>
+                <span class="names">${esc(u.names.join(', '))}</span>
+            </button>`;
+        }).join('');
+    }
+
+    // Rätterna: en flik i taget, eller allt som matchar sökrutan
+    function dishButton(x) {
+        return `
+                <button class="dish" data-dish="${esc(x.id)}" title="${editing ? 'Ändra eller ta bort' : 'Lägg in (klicka igen för en portion till)'}">
+                    <span class="n">${esc(x.name)}</span>
+                    <span class="k">${x.grams ? `<span class="g">${fmt(x.grams)} g · </span>` : ''}${fmt(x.kcal)} kcal · ${fmt(x.protein)} g protein</span>
+                </button>`;
+    }
+
+    // "kyc ris" hittar "Kycklingcurry med kvarg och ris": varje ord ska finnas i namnet eller ett alias
+    function matches(x, words) {
+        const hay = [x.name, ...(x.aliases || [])].join(' ').toLowerCase();
+        return words.every(w => hay.includes(w));
+    }
+
+    function renderDishes() {
+        const d = data;
+        if (!d) return;
+        const box = document.getElementById('dishes');
+        const words = document.getElementById('find').value.toLowerCase().split(/\s+/).filter(Boolean);
+        const cats = document.getElementById('cats');
+        if (words.length) {
+            cats.innerHTML = '';
+            const found = d.dishes.filter(x => matches(x, words));
+            box.innerHTML = found.length ? found.map(dishButton).join('')
+                : `<p class="none">Inget sparat heter så. <button class="link" id="find-off">Sök "${esc(words.join(' '))}" i Open Food Facts</button></p>`;
+            return;
+        }
+        // Flikar: Vanliga (det jag lagt in oftast) först, sedan kategorier som har rätter
+        const frequent = (d.frequent || []).map(id => d.dishes.find(x => x.id === id)).filter(Boolean);
+        const used = (frequent.length ? ['Vanliga'] : []).concat(d.categories.filter(c => d.dishes.some(x => x.category === c)));
+        if (!used.includes(category)) category = used[0] || null;
+        const inTab = c => c === 'Vanliga' ? frequent : d.dishes.filter(x => x.category === c);
+        cats.innerHTML = used.length > 1 ? used.map(c =>
+            `<button class="chip ${c === category ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)}<span class="c">${
+                inTab(c).length}</span></button>`).join('') : '';
+        const shown = inTab(category);
+        box.innerHTML = shown.length
+            ? shown.map(dishButton).join('')
+            : '<p class="none">Inga rätter än. Lägg till en under "Ny rätt" längst ner, eller sök ett livsmedel.</p>';
+    }
+
+    document.getElementById('find').addEventListener('input', renderDishes);
+    document.getElementById('find').addEventListener('keydown', ev => {
+        if (ev.key === 'Escape') { ev.target.value = ''; renderDishes(); }
+        if (ev.key === 'Enter') {          // en enda träff: lägg in den direkt
+            const only = document.querySelectorAll('#dishes .dish');
+            if (only.length === 1) only[0].click();
+        }
+    });
+
+    async function load(target) {
+        try {
+            render(await api('/api/mat' + (target ? '?dag=' + target : '')));
+        } catch (e) {
+            document.getElementById('headline').textContent = 'Kunde inte läsa matdagboken.';
+        }
+    }
+
+    async function post(path, body) {
+        const full = { dag: day, maltid: meal, ...body };
+        try {
+            const answer = await api(path, { ...full, beskrivning: describeFood(path, full) });
+            if (Ko.queued(answer)) markOne(path, full, data);   // datorn sover: väntar i mobilen
+            else render(answer);
+            return true;
+        } catch (e) {
+            if (e instanceof TypeError && await Ko.fallback(path, { ...full, beskrivning: describeFood(path, full) })) {
+                markOne(path, full, data);
+                return true;
+            }
+            alert(e instanceof TypeError ? 'Bengan sover – det här går först när datorn är vaken.'
+                                         : 'Kunde inte spara: ' + e.message);
+            return false;
+        }
+    }
+
+    // ---------- Mat som väntar på att datorn vaknar (mobilen, se ko.js) ----------
+    // Raden syns direkt men summan räknas om först när datorn har sparat den.
+    const QUEUED_FOOD = ['/api/mat/lagg_in', '/api/mat/egen', '/api/mat/ta_bort'];
+    function describeFood(path, b) {
+        if (path === '/api/mat/ta_bort') return 'Tagit bort en rad i matdagboken';
+        const dish = path === '/api/mat/lagg_in' && data && data.dishes.find(x => x.id === b.ratt);
+        return `Lagt in ${dish ? dish.name : b.namn || 'mat'} (${b.maltid})`;
+    }
+    function markOne(path, b, d) {
+        if (!d) return;
+        if (path === '/api/mat/ta_bort') {
+            const button = document.querySelector(`[data-remove="${CSS.escape(String(b.id))}"]`);
+            if (button) button.closest('.entry').classList.add('removed');
+            return;
+        }
+        const offset = Math.round((asDate(d.date) - asDate(b.dag)) / 86400000);
+        if (!QUEUED_FOOD.includes(path) || offset < 0 || offset >= (b.dagar || 1)) return;   // en annan dag
+        const box = document.querySelectorAll('#meals .meal')[d.meals.findIndex(m => m.name === b.maltid)];
+        if (!box) return;
+        const list = box.children[1];
+        list.querySelector('.none')?.remove();
+        const dish = path === '/api/mat/lagg_in' ? d.dishes.find(x => x.id === b.ratt) : null;
+        const kcal = dish ? dish.kcal * (b.portioner || 1) : Number(b.kcal);
+        list.insertAdjacentHTML('beforeend', `<div class="entry waiting">
+            <span>${esc(dish ? dish.name : b.namn)}<span class="tag-small" title="Sparas när datorn är vaken">väntar på datorn</span></span>
+            <span></span><span class="kcal">${kcal ? fmt(kcal) + ' kcal' : ''}</span><span></span></div>`);
+    }
+    async function markQueued(d) {
+        for (const path of QUEUED_FOOD)
+            for (const item of await Ko.items(path)) markOne(path, item.body, d);
+    }
+
+    // ---------- Dra en rad till en annan måltid ----------
+    // Mus: dra direkt. Mobil: håll kvar fingret en kort stund på namnet, dra sedan.
+    let drag = null;
+
+    function dropTarget(x, y) {
+        const el = document.elementFromPoint(x, y);
+        return el && el.closest('#meals [data-drop]');
+    }
+
+    function startDrag(d) {
+        d.active = true;
+        d.row.classList.add('dragging');
+        d.ghost = document.createElement('div');
+        d.ghost.className = 'drag-ghost';
+        d.ghost.textContent = d.row.firstElementChild.textContent;
+        document.body.appendChild(d.ghost);
+        if (navigator.vibrate) navigator.vibrate(10);
+        moveDrag(d, d.x, d.y);
+    }
+
+    function moveDrag(d, x, y) {
+        d.ghost.style.left = (x + 12) + 'px';
+        d.ghost.style.top = (y - 18) + 'px';
+        const target = dropTarget(x, y);
+        document.querySelectorAll('#meals .drop').forEach(m => { if (m !== target) m.classList.remove('drop'); });
+        if (target && target.dataset.drop !== d.row.dataset.from) target.classList.add('drop');
+    }
+
+    function endDrag(x, y) {
+        const d = drag;
+        drag = null;
+        if (!d) return;
+        clearTimeout(d.timer);
+        if (!d.active) return;
+        d.ghost.remove();
+        d.row.classList.remove('dragging');
+        document.querySelectorAll('#meals .drop').forEach(m => m.classList.remove('drop'));
+        const target = x == null ? null : dropTarget(x, y);
+        if (target && target.dataset.drop !== d.row.dataset.from) {
+            post('/api/mat/flytta', { id: d.row.dataset.entry, maltid: target.dataset.drop });
+        }
+    }
+
+    document.addEventListener('pointerdown', ev => {
+        const name = ev.target.closest('#meals .entry[data-entry] > span:first-child');
+        if (!name || ev.button > 0 || drag || ev.target.closest('button')) return;
+        drag = { row: name.parentElement, x: ev.clientX, y: ev.clientY, active: false, touch: ev.pointerType !== 'mouse' };
+        if (drag.touch) drag.timer = setTimeout(() => drag && startDrag(drag), 300);
+        else ev.preventDefault();                   // musen ska dra raden, inte markera text
+    });
+    document.addEventListener('pointermove', ev => {
+        if (!drag) return;
+        if (drag.active) { if (!drag.touch) moveDrag(drag, ev.clientX, ev.clientY); return; }
+        if (Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) <= 6) return;
+        if (drag.touch) endDrag();                  // fingret rörde sig innan det hållits still: det är en scroll
+        else { startDrag(drag); moveDrag(drag, ev.clientX, ev.clientY); }
+    });
+    document.addEventListener('pointerup', ev => {
+        if (drag && !drag.touch) endDrag(ev.clientX, ev.clientY);
+        else if (drag && !drag.active) endDrag();
+    });
+    // iPhone avbryter pekaren (pointercancel) när fingret börjar röra sig, så fingret sköts med touch-händelser
+    // (samma sätt som i kalender.html)
+    document.addEventListener('pointercancel', () => { if (drag && !drag.active) endDrag(); });
+    document.addEventListener('touchmove', ev => {
+        if (!drag || !drag.active) return;
+        ev.preventDefault();                        // sidan ska inte skrolla medan en rad dras
+        moveDrag(drag, ev.touches[0].clientX, ev.touches[0].clientY);
+    }, { passive: false });
+    document.addEventListener('touchend', ev => {
+        if (!drag) return;
+        if (!drag.active) { endDrag(); return; }
+        ev.preventDefault();
+        const t = ev.changedTouches[0];
+        endDrag(t ? t.clientX : null, t ? t.clientY : null);
+    }, { passive: false });
+    document.addEventListener('touchcancel', () => endDrag());
+    document.addEventListener('contextmenu', ev => { if (ev.target.closest('#meals .entry[data-entry]')) ev.preventDefault(); });
+
+    document.addEventListener('click', async ev => {
+        const el = ev.target.closest('button');
+        if (!el) return;
+        if (el.dataset.shift !== undefined) {
+            const shift = Number(el.dataset.shift);
+            const d = shift === 0 ? asDate(data.today) : asDate(day);
+            d.setDate(d.getDate() + shift);
+            load(iso(d));
+        } else if (el.dataset.go) {
+            load(el.dataset.go);
+        } else if (el.dataset.meal) {
+            meal = el.dataset.meal; render(data);
+        } else if (el.dataset.days) {
+            days = Number(el.dataset.days); render(data);
+        } else if (el.dataset.cat) {
+            category = el.dataset.cat;
+            try { localStorage.setItem('mat-kategori', category); } catch (e) {}
+            render(data);
+        } else if (el.dataset.dish) {
+            if (editing) { openEdit(el.dataset.dish); return; }
+            if (await post('/api/mat/lagg_in', { ratt: el.dataset.dish, dagar: days })) {
+                days = 1; render(data);
+            }
+        } else if (el.id === 'find-off') {
+            const find = document.getElementById('find');
+            document.getElementById('q').value = find.value.trim();
+            find.value = ''; renderDishes();
+            document.getElementById('search-form').requestSubmit();
+            document.getElementById('q').scrollIntoView({ block: 'center', behavior: 'smooth' });
+        } else if (el.dataset.step) {
+            bump(el.dataset.id, Number(el.dataset.step));
+        } else if (el.dataset.adjust) {
+            openAdjust(el.dataset.adjust);
+        } else if (el.dataset.adjSave) {
+            saveAdjust(el.dataset.adjSave, false);
+        } else if (el.dataset.adjReset) {
+            saveAdjust(el.dataset.adjReset, true);
+        } else if (el.dataset.adjCancel !== undefined) {
+            el.closest('.adjust').remove();
+        } else if (el.id === 'edit-toggle') {
+            editing = !editing; if (!editing) closeEdit(); render(data);
+        } else if (el.dataset.amount) {
+            editAmount(el);
+        } else if (el.id === 'edit-save') {
+            saveEdit();
+        } else if (el.id === 'edit-delete') {
+            deleteDish();
+        } else if (el.id === 'edit-cancel') {
+            closeEdit();
+        } else if (el.dataset.hit !== undefined) {
+            picked = hits[Number(el.dataset.hit)];
+            document.getElementById('results').innerHTML = '';
+            renderPicked();
+        } else if (el.id === 'unpick') {
+            picked = null; renderPicked();
+            document.getElementById('q').focus();
+        } else if (el.id === 'add-food') {
+            addFood();
+        } else if (el.dataset.nutr) {
+            editNutrients(el);
+        } else if (el.dataset.nutrSave) {
+            saveNutrients(el);
+        } else if (el.dataset.nutrCancel !== undefined) {
+            el.closest('.nutr-edit').remove();
+        } else if (el.dataset.remove) {
+            post('/api/mat/ta_bort', { id: el.dataset.remove });
+        }
+    });
+
+    // ---------- Mängd på en inlagd rad ----------
+    function nice(n) { return String(Math.round(n * 100) / 100).replace('.', ','); }
+
+    // Märkning efter namnet: uppskattad av Gemini, ändrad av mig, eller sparad rätt från mobilen
+    function entryTag(e) {
+        if (e.andrad) return `<span class="tag-small" title="Du har ändrat siffrorna.">ändrad</span>`;
+        if (e.justering) return `<span class="tag-small" title="${esc(e.justering.map(a =>
+            `${a.gram > 0 ? '+' : '−'}${nice(Math.abs(a.gram))} g ${a.namn}`).join(', ') + ' per portion')}">justerad</span>`;
+        if (e.uppskattad) return `<span class="est" title="${esc(estTitle(e))}">uppskattad</span>`;
+        if (e.dryck) return `<span class="tag-small" title="Från dryckeswidgeten på mobilen.">dryck</span>`;
+        if (e.fran_mobilen) return `<span class="tag-small" title="${esc(`Från mobilen – en av dina sparade rätter. Du skrev: "${e.notering || ''}".`)}">från mobilen</span>`;
+        return '';
+    }
+
+    // Rätta näringsvärdena på en rad: fyra rutor under raden
+    function editNutrients(btn) {
+        const e = findEntry(btn.dataset.nutr);
+        const row = btn.closest('.entry');
+        if (!e || row.nextElementSibling?.classList.contains('nutr-edit')) return;
+        const box = document.createElement('div');
+        box.className = 'nutr-edit';
+        const field = (n, label) =>
+            `<label>${label}<input type="number" min="0" step="any" data-n="${n}" value="${Math.round(e[n] * 10) / 10}"></label>`;
+        box.innerHTML = `${field('kcal', 'kcal')}${field('protein', 'Protein g')}${field('kolhydrater', 'Kolhydrater g')}${field('fett', 'Fett g')}
+            <div class="nutr-buttons"><button class="primary" data-nutr-save="${esc(e.id)}">Spara</button>
+            <button class="ghost" data-nutr-cancel>Avbryt</button></div>`;
+        row.after(box);
+        box.querySelector('input').focus();
+        box.addEventListener('keydown', ev => {
+            if (ev.key === 'Enter') box.querySelector('[data-nutr-save]').click();
+            if (ev.key === 'Escape') box.remove();
+        });
+    }
+
+    async function saveNutrients(btn) {
+        const box = btn.closest('.nutr-edit');
+        const body = { id: btn.dataset.nutrSave };
+        box.querySelectorAll('[data-n]').forEach(i => body[i.dataset.n] = Number(String(i.value).replace(',', '.')) || 0);
+        await post('/api/mat/andra_rad', body);
+    }
+
+    function estTitle(e) {
+        const from = e.kalla === 'bild' ? 'en bild' : 'en text';
+        return `Uppskattat av Gemini från ${from} från mobilen (säkerhet: ${e.sakerhet || 'okänd'}).` +
+            (e.notering ? ` Du skrev: "${e.notering}".` : '') + ' Klicka på mängden för att rätta.';
+    }
+
+    // "2 × 250 g" när det är hela eller halva portioner, annars bara gram ("180 g") eller portioner
+    function amountText(e) {
+        const p = e.portioner || 1;
+        if (e.gram && p !== 1 && Number.isInteger(p * 2)) return `${nice(p)} × ${fmt(e.gram / p)} g`;
+        if (e.gram) return `${fmt(e.gram)} g`;
+        return `${nice(p)} port.`;
+    }
+
+    function findEntry(id) {
+        for (const m of data.meals) for (const e of m.entries) if (e.id === id) return e;
+        return null;
+    }
+
+    // Byter knappen mot en ruta: gram om raden har en vikt, annars antal portioner
+    function editAmount(btn) {
+        const e = findEntry(btn.dataset.amount);
+        if (!e) return;
+        const grams = !!e.gram;
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.className = 'amount-input';
+        input.min = grams ? 1 : 0.1;
+        input.step = grams ? 1 : 0.25;
+        input.value = grams ? e.gram : (e.portioner || 1);
+        input.title = grams ? 'Gram' : 'Portioner';
+        btn.replaceWith(input);
+        input.focus(); input.select();
+        let done = false;
+        const finish = async save => {
+            if (done) return;
+            done = true;
+            const v = Number(String(input.value).replace(',', '.'));
+            if (!save || !(v > 0) || v === (grams ? e.gram : (e.portioner || 1))) { render(data); return; }
+            const portions = grams ? v / (e.gram / (e.portioner || 1)) : v;
+            if (!(portions <= 20)) { alert('Det verkar för mycket.'); render(data); return; }
+            await post('/api/mat/mangd', { id: e.id, portioner: Math.round(portions * 1000) / 1000 });
+        };
+        input.addEventListener('keydown', ev => {
+            if (ev.key === 'Enter') finish(true);
+            if (ev.key === 'Escape') finish(false);
+        });
+        input.addEventListener('blur', () => finish(true));
+    }
+
+    // ---------- − och + på en rad: en halv portion i taget ----------
+    // Flera snabba tryck skickas efter varandra, så att inget tryck försvinner
+    const wanted = {};      // rad -> antal portioner som väntar på att sparas
+    async function bump(id, step) {
+        const e = findEntry(id);
+        if (!e) return;
+        const now = wanted[id] ? wanted[id].value : (e.portioner || 1);
+        const next = Math.max(0.5, Math.min(20, Math.round((now + step) * 2) / 2));
+        if (next === now) return;
+        const label = document.querySelector(`[data-amount="${CSS.escape(id)}"]`);
+        if (label) label.textContent = amountText({ ...e, portioner: next, gram: e.gram && e.gram / (e.portioner || 1) * next });
+        if (wanted[id]) { wanted[id].value = next; return; }
+        wanted[id] = { value: next };
+        try {
+            for (;;) {
+                const v = wanted[id].value;
+                if (!await post('/api/mat/mangd', { id, portioner: v }) || wanted[id].value === v) break;
+            }
+        } finally {
+            delete wanted[id];
+        }
+    }
+
+    // ---------- Justera en del av en rätt (t.ex. mer kyckling) eller lägg till något extra ----------
+    function canAdjust(e) {
+        if (!e.ratt || e.uppskattad || e.dryck || e.andrad) return false;
+        const dish = dishOf(e);
+        return !(dish && dish.food);       // ett livsmedel ändras med − och + i stället
+    }
+    function dishOf(e) {
+        return data.dishes.find(x => x.name.toLowerCase() === e.namn.toLowerCase());
+    }
+    function foods() {
+        return data.dishes.filter(x => x.food);
+    }
+    function per100(food) {
+        const out = {};
+        for (const n of ['kcal', 'protein', 'kolhydrater', 'fett']) out[n] = food[n] * 100 / food.grams;
+        return out;
+    }
+    function foodSelect(selected, empty) {
+        return `<select data-food>${empty ? `<option value="">${empty}</option>` : ''}${foods().map(f =>
+            `<option value="${esc(f.id)}" ${f.id === selected ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select>`;
+    }
+
+    function openAdjust(id) {
+        const e = findEntry(id);
+        const row = document.querySelector(`.entry[data-entry="${CSS.escape(id)}"]`);
+        if (!e || !row || row.nextElementSibling?.classList.contains('adjust')) return;
+        document.querySelectorAll('.adjust').forEach(b => b.remove());
+        const dish = dishOf(e);
+        const parts = (dish && dish.ingredients) || [];
+        const done = e.justering || [];
+        const keys = new Set(parts.map(p => p.nyckel));
+        const byName = name => (foods().find(f => f.name === name) || {}).id;
+        const ingredientRows = parts.map(p => {
+            const a = done.find(x => x.nyckel === p.nyckel);
+            return `<div class="adj-row" data-key="${esc(p.nyckel)}" data-base="${p.gram}">
+                <span class="adj-name">${esc(p.namn)}</span>
+                <input type="number" min="0" max="2000" step="5" value="${Math.round((p.gram + (a ? a.gram : 0)) * 10) / 10}"> g
+                ${foodSelect(a ? byName(a.livsmedel) : p.livsmedel, 'räkna som …')}
+            </div>`;
+        }).join('');
+        const extraRow = (a) => `<div class="adj-row extra">
+                <span class="adj-name">${a ? 'extra' : '+ extra'}</span>
+                <input type="number" min="0" max="2000" step="5" value="${a ? a.gram : ''}" placeholder="g"> g
+                ${foodSelect(a ? byName(a.livsmedel) : '', 'välj livsmedel …')}
+            </div>`;
+        const extras = done.filter(a => !keys.has(a.nyckel)).map(extraRow).join('');
+        const box = document.createElement('div');
+        box.className = 'adjust';
+        box.innerHTML = `
+            <p class="adj-help">${parts.length ? 'Gram per portion. Ändra bara det du åt mer eller mindre av.'
+                : 'Rätten har inget recept med gram, men du kan lägga till något extra.'}</p>
+            ${ingredientRows}${extras}${extraRow(null)}
+            <p class="adj-sum" data-sum></p>
+            <div class="nutr-buttons"><button class="primary" data-adj-save="${esc(id)}">Spara</button>
+                <button class="ghost" data-adj-cancel>Avbryt</button>
+                ${done.length ? `<button class="link" data-adj-reset="${esc(id)}">Som receptet</button>` : ''}</div>`;
+        row.after(box);
+        box.addEventListener('input', () => adjustSum(box, e));
+        box.addEventListener('change', () => adjustSum(box, e));
+        box.addEventListener('keydown', ev => {
+            if (ev.key === 'Enter') box.querySelector('[data-adj-save]').click();
+            if (ev.key === 'Escape') box.remove();
+        });
+        adjustSum(box, e);
+        if (foods().length === 0) box.querySelector('.adj-help').textContent +=
+            ' Spara först livsmedlet med vikt (sök längre ner och kryssa i "Spara som knapp").';
+    }
+
+    // Läser rutan: ändringar per portion, som de skickas till datorn
+    function readAdjust(box) {
+        const ingredienser = [], extra = [], changes = [];
+        for (const r of box.querySelectorAll('.adj-row')) {
+            const g = Number(String(r.querySelector('input').value).replace(',', '.'));
+            const foodId = r.querySelector('select').value;
+            const food = data.dishes.find(x => x.id === foodId);
+            if (r.classList.contains('extra')) {
+                if (!(g > 0) || !food) continue;
+                extra.push({ livsmedel: foodId, gram: g });
+                changes.push({ gram: g, food });
+            } else {
+                const base = Number(r.dataset.base);
+                if (!(g >= 0)) continue;
+                ingredienser.push({ nyckel: r.dataset.key, gram: g, livsmedel: foodId || null });
+                if (Math.abs(g - base) > 0.01) changes.push({ gram: g - base, food, missing: !food, name: r.querySelector('.adj-name').textContent });
+            }
+        }
+        return { ingredienser, extra, changes };
+    }
+
+    function adjustSum(box, e) {
+        const { changes } = readAdjust(box);
+        const out = box.querySelector('[data-sum]');
+        const missing = changes.find(c => c.missing);
+        if (missing) { out.textContent = `Välj vilket livsmedel "${missing.name}" ska räknas som.`; out.className = 'adj-sum err'; return; }
+        const p = e.portioner || 1;
+        const sum = {};
+        for (const n of ['kcal', 'protein']) {
+            const old = (e.justering || []).reduce((s, a) => s + a.gram * a.per100[n] / 100, 0);
+            const add = changes.reduce((s, c) => s + c.gram * per100(c.food)[n] / 100, 0);
+            sum[n] = Math.max(0, (e[n] / p - old + add) * p);
+        }
+        out.className = 'adj-sum';
+        out.textContent = `Blir ${fmt(sum.kcal)} kcal · ${fmt(sum.protein)} g protein (nu ${fmt(e.kcal)} kcal)`;
+    }
+
+    async function saveAdjust(id, reset) {
+        const box = document.querySelector('.adjust');
+        if (!box) return;
+        const body = reset ? { id, ingredienser: [], extra: [] } : (({ ingredienser, extra }) => ({ id, ingredienser, extra }))(readAdjust(box));
+        if (!reset && readAdjust(box).changes.some(c => c.missing)) { adjustSum(box, findEntry(id)); return; }
+        try {
+            render(await api('/api/mat/justera', { ...body, dag: day, maltid: meal }));
+        } catch (err) {
+            const out = box.querySelector('[data-sum]');
+            out.className = 'adj-sum err';
+            out.textContent = err instanceof TypeError ? 'Bengan sover – det här går först när datorn är vaken.' : err.message;
+        }
+    }
+
+    // ---------- Ändra och ta bort rätter ----------
+    let editing = false;
+    let editId = null;
+
+    function closeEdit() {
+        editId = null;
+        document.getElementById('edit-box').innerHTML = '';
+    }
+
+    function openEdit(id) {
+        const x = data.dishes.find(d => d.id === id);
+        if (!x) return;
+        editId = id;
+        const num = (name, label, value, attrs = '') =>
+            `<label>${label}<input class="full" data-f="${name}" type="number" min="0" step="any" value="${value ?? ''}" ${attrs}></label>`;
+        document.getElementById('edit-box').innerHTML = `
+            <div class="edit">
+                <label>Namn<input class="full" id="edit-name" maxlength="80" value="${esc(x.name)}"></label>
+                <label>Kategori (fliken den ligger under – skriv ett nytt namn för en ny flik)
+                    <input class="full" id="edit-cat" maxlength="30" list="cat-list" value="${esc(x.category)}"></label>
+                <datalist id="cat-list">${data.categories.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+                <div class="grid">
+                    ${num('gram', 'Gram per portion', x.grams, 'placeholder="valfritt"')}
+                    ${num('kcal', 'kcal', x.kcal)}
+                    ${num('protein', 'Protein g', x.protein)}
+                    ${num('kolhydrater', 'Kolhydrater g', x.kolhydrater)}
+                    ${num('fett', 'Fett g', x.fett)}
+                </div>
+                <p class="sub" style="margin:0 0 12px">Siffrorna gäller en portion. Ändrar du vikten räknas
+                    kalorier och näring om i samma proportion. Det du redan lagt in ändras inte.</p>
+                <div class="row">
+                    <button class="primary" id="edit-save">Spara</button>
+                    <button class="ghost" id="edit-cancel">Avbryt</button>
+                    <span class="msg" id="edit-msg"></span>
+                    <button class="danger" id="edit-delete">Ta bort rätten</button>
+                </div>
+            </div>`;
+        // Ny vikt → räkna om näringen, t.ex. 300 g → 200 g kvarg
+        const gramInput = document.querySelector('#edit-box [data-f="gram"]');
+        let lastGrams = Number(gramInput.value) || 0;
+        gramInput.addEventListener('change', () => {
+            const g = Number(gramInput.value) || 0;
+            if (lastGrams > 0 && g > 0) {
+                document.querySelectorAll('#edit-box [data-f]').forEach(inp => {
+                    if (inp.dataset.f !== 'gram' && inp.value !== '') {
+                        inp.value = Math.round(Number(inp.value) * g / lastGrams * 10) / 10;
+                    }
+                });
+            }
+            if (g > 0) lastGrams = g;
+        });
+        document.getElementById('edit-box').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        document.getElementById('edit-name').focus();
+    }
+
+    async function saveEdit() {
+        const body = { id: editId, namn: document.getElementById('edit-name').value.trim(),
+                       kategori: document.getElementById('edit-cat').value.trim() };
+        document.querySelectorAll('#edit-box [data-f]').forEach(inp => {
+            body[inp.dataset.f] = inp.value === '' ? (inp.dataset.f === 'gram' ? null : 0) : Number(inp.value);
+        });
+        try {
+            const answer = await api('/api/mat/andra_ratt', { ...body, dag: day, maltid: meal });
+            category = body.kategori || category;    // följ med till fliken rätten flyttades till
+            render(answer);
+            closeEdit();
+        } catch (e) {
+            document.getElementById('edit-msg').className = 'msg err';
+            document.getElementById('edit-msg').textContent = e.message;
+        }
+    }
+
+    async function deleteDish() {
+        const x = data.dishes.find(d => d.id === editId);
+        if (!x || !confirm(`Ta bort "${x.name}"? Filen läggs i Papperskorgen, så den går att ta tillbaka.`)) return;
+        if (await post('/api/mat/ta_bort_ratt', { id: editId })) closeEdit();
+    }
+
+    // ---------- Sök livsmedel ----------
+    let hits = [];
+    let picked = null;
+
+    function hitName(h) {
+        return h.brand && !h.name.toLowerCase().includes(h.brand.toLowerCase()) ? `${h.brand} ${h.name}` : h.name;
+    }
+
+    document.getElementById('search-form').addEventListener('submit', async ev => {
+        ev.preventDefault();
+        const q = document.getElementById('q').value.trim();
+        const box = document.getElementById('results');
+        if (!q) return;
+        picked = null; renderPicked();
+        box.innerHTML = '<p class="none">Söker…</p>';
+        try {
+            hits = (await api('/api/mat/sok?q=' + encodeURIComponent(q))).results;
+            box.innerHTML = hits.length ? hits.map((h, i) => `
+                <button class="hit" data-hit="${i}">
+                    <span><span class="hn">${esc(hitName(h))}</span>${h.quantity ? `<span class="hq">${esc(h.quantity)}</span>` : ''}</span>
+                    <span class="hv">${fmt(h.kcal)} kcal · ${fmt(h.protein)} g protein / 100 g</span>
+                </button>`).join('')
+                : '<p class="none">Hittade inget. Prova färre ord, t.ex. bara "kvarg".</p>';
+        } catch (e) {
+            box.innerHTML = `<p class="msg err">${esc(e.message)}</p>`;
+        }
+    });
+
+    function renderPicked() {
+        const el = document.getElementById('picked');
+        if (!picked) { el.innerHTML = ''; return; }
+        el.innerHTML = `
+            <div class="picked">
+                <div class="pn">${esc(hitName(picked))} <button class="link" id="unpick">ändra</button></div>
+                <div class="row">
+                    <input class="grams" id="grams" type="number" min="1" max="2000" value="100"> g
+                    <span class="calc" id="calc"></span>
+                </div>
+                <div class="row" style="margin-top:10px">
+                    <label><input type="checkbox" id="keep"> Spara som knapp bland rätterna</label>
+                    <button class="primary" id="add-food" style="margin-left:auto">Lägg in</button>
+                </div>
+            </div>`;
+        updateCalc();
+        document.getElementById('grams').addEventListener('input', updateCalc);
+        document.getElementById('grams').focus();
+    }
+
+    function updateCalc() {
+        const g = Number(document.getElementById('grams').value) || 0;
+        document.getElementById('calc').textContent =
+            `= ${fmt(picked.kcal * g / 100)} kcal · ${fmt(picked.protein * g / 100)} g protein`;
+    }
+
+    async function addFood() {
+        const grams = Number(document.getElementById('grams').value);
+        if (!(grams > 0 && grams <= 2000)) { alert('Ange mellan 1 och 2000 g.'); return; }
+        const ok = await post('/api/mat/livsmedel', {
+            namn: hitName(picked), gram: grams, dagar: days,
+            spara: document.getElementById('keep').checked,
+            kcal: picked.kcal, protein: picked.protein, kolhydrater: picked.kolhydrater, fett: picked.fett
+        });
+        if (ok) {
+            picked = null; hits = []; days = 1; render(data); renderPicked();
+            document.getElementById('results').innerHTML = '';
+            document.getElementById('q').value = '';
+        }
+    }
+
+    document.getElementById('picked').addEventListener('keydown', ev => {
+        if (ev.key === 'Enter' && ev.target.id === 'grams') { ev.preventDefault(); addFood(); }
+    });
+
+    document.getElementById('custom').addEventListener('submit', async ev => {
+        ev.preventDefault();
+        const f = ev.target;
+        const ok = await post('/api/mat/egen', {
+            namn: f.namn.value.trim(), kcal: Number(f.kcal.value), protein: Number(f.protein.value || 0)
+        });
+        if (ok) f.reset();
+    });
+
+    document.getElementById('save-dish').addEventListener('click', async () => {
+        const msg = document.getElementById('dish-msg');
+        const box = document.getElementById('dish-text');
+        try {
+            render(await api('/api/mat/ny_ratt', { text: box.value, dag: day, maltid: meal }));
+            msg.className = 'msg';
+            msg.textContent = 'Sparad – den finns nu bland rätterna ovan.';
+            box.value = '';
+        } catch (e) {
+            msg.className = 'msg err';
+            msg.textContent = e.message;
+        }
+    });
+
+    // ---------- Håll sidan färsk ----------
+    // Drycker från widgeten och mat från genvägarna läggs in utan att sidan vet om det. Medan sidan
+    // syns hämtas siffrorna därför var 15:e sekund, och direkt när appen öppnas igen. Dagen som visas
+    // ligger kvar, inget ritas om i onödan och aldrig medan något ändras.
+    const REFRESH_MS = 15000;
+    const shown = () => !document.hidden && (!window.frameElement || window.frameElement.offsetParent !== null);
+    const busy = () => editing || editId || drag || document.querySelector('#meals input')
+        || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+    async function refresh() {
+        if (!data || !shown() || busy()) return;
+        const before = data;
+        // Var det i dag som visades följer sidan med till den nya dagen efter midnatt
+        const target = before.date === before.today ? '' : '?dag=' + before.date;
+        let fresh;
+        try { fresh = await api('/api/mat' + target); } catch (e) { return; }   // provas igen om en stund
+        // Bytte jag dag eller ändrade något under tiden gäller det i stället
+        if (data !== before || busy() || JSON.stringify(fresh) === JSON.stringify(before)) return;
+        render(fresh);
+    }
+    setInterval(refresh, REFRESH_MS);
+    document.addEventListener('visibilitychange', refresh);
+
+    Ko.listen(() => load(day));   // kön skickad: läs om dagen från datorn
+    Ko.sendNow(JARVIS_TOKEN);   // skicka det som väntar, om datorn är vaken
+    load();
+</script>
+</body>
+</html>

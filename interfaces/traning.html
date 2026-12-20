@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>html { touch-action: manipulation; }</style><script>document.addEventListener('gesturestart', e => e.preventDefault());</script>   <!-- ingen zoom i mobilappen (nyp eller dubbeltryck) -->
+<title>Träning</title>
+<style>
+    /* Samma stil som sidan Mat (mat.html): serif-rubriker, tunna linjer, en varningsfärg. */
+    :root {
+        --bg: #FBF8F2;
+        --text: #2A2420;
+        --muted: #786C60;
+        --faint: #A89C8E;
+        --line: #E4DCCF;
+        --done: #2A2420;
+        --late: #B5532F;
+        --accent: #C96442;
+        --serif: ui-serif, "New York", "Iowan Old Style", "Charter", "Georgia", serif;
+        --sans: -apple-system, BlinkMacSystemFont, system-ui, "Helvetica Neue", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans);
+                 font-size: 15px; -webkit-font-smoothing: antialiased; }
+    main { max-width: 860px; margin: 0 auto; padding: 44px 32px 64px; }
+    button, input, select { font: inherit; color: inherit; }
+
+    .date { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+    .head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+    h1 { font-family: var(--serif); font-weight: 400; font-size: 32px; line-height: 1.2;
+         margin: 10px 0 0; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    h2 { font-family: var(--serif); font-weight: 400; font-size: 22px; margin: 0 0 4px; }
+    .sub { color: var(--muted); font-size: 13.5px; margin: 6px 0 0; }
+
+    .nav { margin-left: auto; display: flex; gap: 2px; }
+    .nav button { background: none; border: 1px solid transparent; border-radius: 4px;
+                  color: var(--muted); padding: 3px 9px; cursor: pointer; font-size: 13px; }
+    .nav button:hover { border-color: var(--line); color: var(--text); }
+    .nav button.on { color: var(--text); border-color: var(--muted); }
+
+    section { margin-top: 56px; }
+    section > .sub { margin-bottom: 18px; line-height: 1.5; }
+    .none { color: var(--faint); font-size: 13.5px; padding-top: 2px; }
+    input { background: none; border: 1px solid var(--line); border-radius: 4px; padding: 7px 10px; min-width: 0; }
+    input:focus, select:focus { border-color: var(--muted); outline: none; }
+    .primary { background: var(--done); color: var(--bg); border: none; border-radius: 4px;
+               padding: 7px 14px; cursor: pointer; }
+    .ghost { background: none; border: 1px solid var(--line); border-radius: 4px; padding: 7px 12px; cursor: pointer; }
+    .link { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 0; }
+    .link:hover { color: var(--text); }
+    .x { background: none; border: none; color: var(--faint); cursor: pointer; padding: 0 2px; font-size: 15px; line-height: 1; }
+    .x:hover { color: var(--late); }
+    .tag-small { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+                 border: 1px solid var(--line); border-radius: 2px; padding: 0 4px; margin-left: 8px; vertical-align: 1px; cursor: help; }
+    .est { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--late);
+           border: 1px solid #E8C3B2; border-radius: 2px; padding: 0 4px; margin-left: 8px; vertical-align: 1px; cursor: help; }
+
+    /* --- Träning --- */
+    .tr-row { display: grid; grid-template-columns: 1fr auto auto auto; gap: 14px; align-items: baseline;
+              border-top: 1px solid var(--line); padding: 13px 0; }
+    .tr-row:last-child { border-bottom: 1px solid var(--line); }
+    .tr-type { background: none; border: 1px solid transparent; border-radius: 3px; padding: 1px 6px;
+               margin-left: -6px; cursor: pointer; text-align: left; }
+    .tr-type:hover { border-color: var(--line); }
+    .tr-meta { color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .tr-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 20px 0 4px; }
+    .tr-form label { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--faint); }
+    .tr-form input, .tr-form select { color: var(--text); background: none; border: 1px solid var(--line);
+                                      border-radius: 4px; padding: 7px 8px; font: inherit; }
+    .tr-form .n { width: 86px; }
+    .tr-form label { min-width: 0; }
+    /* Safari ger tidsfältet en egen bredd som annars trycker in sig i fältet bredvid */
+    .tr-form input[type="time"] { -webkit-appearance: none; appearance: none; min-width: 0; min-height: 36px; }
+    .tr-weeks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 24px; }
+    .tr-week { border: 1px solid var(--line); border-radius: 4px; padding: 12px 14px; font-size: 13px; line-height: 1.5; }
+    .tr-week b { font-weight: 500; display: block; margin-bottom: 2px; }
+    .tr-week span { color: var(--muted); }
+    .tr-weight { color: var(--muted); font-size: 13px; margin-top: 14px; }
+    @media (max-width: 640px) { .tr-weeks { grid-template-columns: repeat(2, 1fr); } .tr-row { grid-template-columns: 1fr auto; } }
+
+    /* --- Styrka (openGym) --- */
+    .st-last { color: var(--muted); font-size: 13.5px; margin: 0 0 16px; line-height: 1.55; }
+    .st-last b { color: var(--text); font-weight: 500; }
+    .st-row { display: grid; grid-template-columns: 1fr 96px auto; gap: 14px; align-items: center;
+              border-top: 1px solid var(--line); padding: 13px 0; }
+    .st-row:last-child { border-bottom: 1px solid var(--line); }
+    .st-name { line-height: 1.35; }
+    .st-name small { display: block; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+    .st-spark { width: 96px; height: 28px; display: block; }
+    .st-spark polyline { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+    .st-spark circle { fill: var(--accent); }
+    .st-orm { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .st-orm small { display: block; color: var(--muted); font-size: 12.5px; }
+    .st-orm .up { color: var(--accent); }
+
+    /* --- Vikt (vågen) --- */
+    .wt-now { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: baseline; margin: 0 0 18px; }
+    .wt-now b { font-family: var(--serif); font-weight: 400; font-size: 28px; font-variant-numeric: tabular-nums; }
+    .wt-now span { color: var(--muted); font-size: 13.5px; }
+    .wt-now .down { color: var(--accent); }
+    .wt-curve { width: 100%; height: 64px; display: block; margin-bottom: 8px; }
+    .wt-curve polyline { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linejoin: round;
+                         stroke-linecap: round; vector-effect: non-scaling-stroke; }
+    .wt-curve .avg { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+
+    /* --- Utveckling: kalorier mot vikt --- */
+    .pg-tdee { margin: 0 0 22px; line-height: 1.55; }
+    .pg-tdee b.big { font-family: var(--serif); font-weight: 400; font-size: 28px; font-variant-numeric: tabular-nums; }
+    .pg-tdee p { color: var(--muted); font-size: 13.5px; margin: 4px 0 0; }
+    .pg-wait { color: var(--muted); font-size: 13.5px; margin: 0 0 22px; line-height: 1.6; }
+    .pg-wait span { font-variant-numeric: tabular-nums; white-space: nowrap; margin-right: 14px; }
+    .pg-wait .ok { color: var(--text); }
+    .pg-range { display: flex; gap: 2px; margin: 0 0 10px; }
+    .pg-range button { background: none; border: 1px solid transparent; border-radius: 4px; padding: 3px 9px;
+                       color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+    .pg-range button:hover { border-color: var(--line); color: var(--text); }
+    .pg-range button.on { color: var(--text); border-color: var(--muted); }
+    .pg-charts { position: relative; touch-action: pan-y; }
+    .pg-title { font-size: 12px; color: var(--faint); margin: 14px 0 2px; display: flex; gap: 14px; flex-wrap: wrap; }
+    .pg-title i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+    .pg-title i.line { height: 2px; border-radius: 1px; vertical-align: 3px; }
+    .pg-charts svg { display: block; width: 100%; overflow: visible; }
+    .pg-charts text { font-size: 11px; fill: var(--faint); font-family: var(--sans); font-variant-numeric: tabular-nums; }
+    .pg-grid { stroke: var(--line); stroke-width: 1; }
+    .pg-kg { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+    .pg-dot { fill: var(--accent); fill-opacity: .35; }
+    .pg-bar { fill: #CDBFAE; }
+    .pg-bar.over { fill: #8F7E6C; }
+    .pg-bar.half { fill: #CDBFAE; fill-opacity: .35; }
+    .pg-goal { fill: none; stroke: var(--text); stroke-width: 1.2; stroke-dasharray: 4 3; opacity: .55; }
+    .pg-cross { stroke: var(--text); stroke-width: 1; opacity: .35; }
+    .pg-tip { position: absolute; top: 0; pointer-events: none; background: var(--text); color: var(--bg);
+              font-size: 12.5px; line-height: 1.5; padding: 8px 10px; border-radius: 6px; white-space: nowrap;
+              font-variant-numeric: tabular-nums; box-shadow: 0 6px 18px -8px rgba(0,0,0,.4); }
+    .pg-tip b { font-weight: 600; }
+    .pg-tip span { opacity: .7; }
+    .pg-weeks .tr-row { grid-template-columns: 1fr auto auto auto auto; }
+    .pg-weeks small { display: block; color: var(--faint); font-size: 12px; }
+    @media (max-width: 640px) { .pg-weeks .tr-row { grid-template-columns: 1fr auto; } }
+
+    /* --- Sömn --- */
+    .sl-phases { display: block; color: var(--faint); font-size: 12px; margin-top: 2px; }
+    .sl-avg { color: var(--muted); font-size: 13.5px; margin: 0 0 16px; }
+
+    :focus-visible { outline: 1px solid var(--text); outline-offset: 2px; }
+    /* Apple-detaljer (se .claude/skills/apple-design): knappar svarar när de trycks ner och fjädrar tillbaka */
+    button { transition: transform .5s linear(0, 0.057, 0.174, 0.312, 0.444, 0.559, 0.658, 0.738, 0.800, 0.850, 0.888,
+             0.916, 0.938, 0.954, 0.966, 0.975, 0.982, 0.987, 0.991, 0.993, 0.995, 0.996, 0.997, 0.998, 1),
+             color .15s, background-color .15s, border-color .15s; -webkit-tap-highlight-color: transparent; }
+    button:active:not(:disabled) { transform: scale(.96); transition-duration: 80ms; }
+    @media (prefers-reduced-motion: reduce) { button:active:not(:disabled) { transform: none; opacity: .7; } }
+
+    /* ---------- Mobilen: som en iPhone-app (grupperade listor och kort) ---------- */
+    @media (max-width: 640px) {
+        :root { --card: #FFFFFF; --cardline: rgba(120,90,60,.12);
+                --cardshadow: 0 1px 2px rgba(60,40,20,.05), 0 8px 20px -14px rgba(60,40,20,.25); }
+        main { padding: 18px 16px 56px; }
+        section { margin-top: 44px; }
+        h1 { font-size: 30px; margin-top: 14px; }
+        h2 { font-size: 24px; font-weight: 600; letter-spacing: -0.015em; margin-bottom: 8px; }
+        input, select { font-size: 16px !important; border-radius: 10px !important; background: var(--card) !important; }
+        .primary, .ghost { border-radius: 10px; padding: 9px 16px; }
+        .head { margin-bottom: 4px; }
+        .nav button { border-radius: 999px; padding: 4px 12px; }
+
+        /* Passen och nätterna: en grupperad lista (ett kort, tunna linjer emellan); veckorna som kort */
+        .tr-list { background: var(--card); border-radius: 14px; box-shadow: var(--cardshadow); overflow: hidden; }
+        .tr-row { border: 0 !important; padding: 13px 16px; row-gap: 3px; }
+        .tr-row + .tr-row, .tr-list > * + .tr-row, .tr-list > .tr-row + * { border-top: 1px solid var(--cardline) !important; }
+        .tr-list > .tr-form[data-tr-form] { margin: 0; padding: 14px 16px 16px; }   /* ändra ett pass inne i listan */
+        .tr-row > :nth-child(even) { justify-self: end; text-align: right; }   /* tid, kryss och uppvak i högerkanten */
+        .tr-row .x { margin: -8px -10px -8px 0; }
+        .tr-weeks { gap: 10px; margin-top: 28px; }
+        .tr-week { background: var(--card); border: 0; border-radius: 14px; box-shadow: var(--cardshadow); padding: 13px 15px; }
+        .tr-weight { margin-top: 16px; }
+        .tr-form input, .tr-form select { min-height: 42px; width: 100%; }
+        /* Formuläret: typ på en egen rad, sedan start, minuter och kcal bredvid varandra, sist knappen */
+        .tr-form[data-tr-form] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px;
+                                 align-items: end; margin-top: 24px; }
+        .tr-form[data-tr-form] label:first-child { grid-column: 1 / -1; }
+        .tr-form[data-tr-form] input, .tr-form[data-tr-form] select { display: block; width: 100%; max-width: 100%; }
+        .tr-form[data-tr-form] .n { width: 100%; }
+        .tr-form[data-tr-form] button { min-height: 44px; }
+        .tr-form[data-tr-form] button.primary { grid-column: 1 / -1; }
+        .tr-form[data-tr-form] button.primary:has(+ .ghost) { grid-column: span 2; }
+        .x { width: 36px; height: 36px; border-radius: 50%; font-size: 18px; }
+
+        /* Styrka: övningarna som en grupperad lista */
+        .st-list { background: var(--card); border-radius: 14px; box-shadow: var(--cardshadow); padding: 0 16px; }
+        .st-row { border-top: 0; border-bottom: 0 !important; grid-template-columns: 1fr 64px auto; gap: 10px; }
+        .st-row + .st-row { border-top: 1px solid var(--cardline); }
+        .st-spark { width: 64px; }
+    }
+</style>
+</head>
+<body>
+<main>
+    <div class="head">
+        <div class="date" id="date"></div>
+        <div class="nav">
+            <button data-shift="-1" aria-label="Föregående dag">‹</button>
+            <button data-shift="0" id="today-btn">Idag</button>
+            <button data-shift="1" aria-label="Nästa dag">›</button>
+        </div>
+    </div>
+    <h1 id="headline">Läser träningen…</h1>
+    <p class="sub" id="sub"></p>
+
+    <section>
+        <h2>Pass</h2>
+        <p class="sub">Gympass registreras av iPhonen när du kommer och går, och av openGym när du loggar ett pass.
+            Byt typ om det var något annat, eller lägg till ett pass själv. Kalorierna är uppskattade
+            och läggs till dagens mål på sidan Mat.</p>
+        <div id="training"></div>
+    </section>
+
+    <section>
+        <h2>Styrka</h2>
+        <p class="sub">Från openGym: bästa setet i varje övning och uppskattat max (1RM) de senaste
+            12 veckorna. Stannar på datorn – skickas aldrig till AI:n.</p>
+        <div id="strength"></div>
+    </section>
+
+    <section>
+        <h2>Vikt</h2>
+        <p class="sub">Från vågen via Hälsa. Vikten svänger 1–2 kg från dag till dag, så titta på veckosnittet.
+            Snittet används för träningskalorierna. Stannar på datorn – skickas aldrig till AI:n.</p>
+        <div id="scale"></div>
+    </section>
+
+    <section>
+        <h2>Utveckling</h2>
+        <p class="sub">Vad du ätit mot hur vikten ändras. Dagar med under halva målet loggat (bleka staplar) och
+            dagen idag räknas inte i snitten. Räknas på datorn – skickas aldrig till AI:n.</p>
+        <div id="progress"></div>
+    </section>
+
+    <section>
+        <h2>Sömn</h2>
+        <p class="sub">Från Hälsa på iPhonen: när du lade ifrån dig mobilen och tog upp den igen.
+            Uppvak är när du tog upp den på natten. Stannar på datorn – skickas aldrig till AI:n.</p>
+        <div id="sleep"></div>
+    </section>
+</main>
+
+<script>
+    const JARVIS_TOKEN = '__JARVIS_TOKEN__';
+    const MONTHS = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+    const WEEKDAY = ['sön', 'mån', 'tis', 'ons', 'tor', 'fre', 'lör'];
+    const DAY_LONG = ['söndag', 'måndag', 'tisdag', 'onsdag', 'torsdag', 'fredag', 'lördag'];
+    const fmt = n => Math.round(n).toLocaleString('sv-SE');
+
+    let data = null;
+    let day = null;          // datumet som visas, 'ÅÅÅÅ-MM-DD'
+    let trEditId = null;     // passet som ändras just nu
+
+    function esc(s) {
+        return String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    }
+    function asDate(iso) { return new Date(iso + 'T12:00:00'); }
+    function iso(d) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    function minutesText(m) {
+        return m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `${m} min`;
+    }
+    const kg = x => String(Math.round(x * 10) / 10).replace('.', ',');
+
+    async function api(path, body) {
+        const res = await fetch(path, {
+            method: body ? 'POST' : 'GET',
+            headers: { 'X-Jarvis-Token': JARVIS_TOKEN, 'Content-Type': 'application/json' },
+            body: body ? JSON.stringify(body) : undefined
+        });
+        if (!res.ok) {
+            let msg = await res.text();
+            try { msg = JSON.parse(msg).error || msg; } catch (e) { /* vanlig text */ }
+            throw new Error(msg);
+        }
+        return res.json();
+    }
+
+    function dayWord(d) {
+        const diff = Math.round((asDate(d) - asDate(data.today)) / 86400000);
+        return {0: 'Idag', 1: 'Imorgon', '-1': 'Igår'}[diff] || '';
+    }
+
+    function render(d) {
+        data = d;
+        day = d.date;
+        const date = asDate(day);
+        const word = dayWord(day);
+        document.getElementById('date').textContent =
+            `${word ? word + ' · ' : ''}${DAY_LONG[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]}`;
+        document.getElementById('today-btn').classList.toggle('on', day === d.today);
+
+        // Överst: dagens träning i en mening, och veckan
+        const tr = d.training;
+        const done = tr.sessions.filter(s => !s.pagar);
+        const kcal = done.reduce((a, s) => a + (s.kcal || 0), 0);
+        document.getElementById('headline').textContent = tr.sessions.length
+            ? tr.sessions.map(s => (tr.types[s.typ] || s.typ) + (s.pagar ? ' pågår' : ' ' + minutesText(s.minuter))).join(', ')
+            : 'Inget pass';
+        const w = tr.weeks[0];
+        document.getElementById('sub').textContent =
+            (kcal ? `≈ ${fmt(kcal)} kcal till dagens mål · ` : '') +
+            `Den här veckan: ${w.count} pass${w.count ? ' · ' + minutesText(w.minutes) : ''}`;
+
+        renderTraining(tr);
+        renderStrength(d.strength);
+        renderScale(d.scale);
+        renderProgress(d.progress);
+        renderSleep(d.sleep);
+    }
+
+    async function load(target) {
+        try {
+            render(await api('/api/traning' + (target || day ? '?dag=' + (target || day) : '')));
+        } catch (e) {
+            document.getElementById('headline').textContent = 'Kunde inte läsa träningen.';
+        }
+    }
+
+    // Ändringar kräver datorn (köas inte i mobilen som maten)
+    async function post(path, body) {
+        try {
+            render(await api(path, { dag: day, ...body }));
+            return true;
+        } catch (e) {
+            alert(e instanceof TypeError ? 'Bengan sover – det här går först när datorn är vaken.'
+                                         : 'Kunde inte spara: ' + e.message);
+            return false;
+        }
+    }
+
+    document.addEventListener('click', ev => {
+        const el = ev.target.closest('button');
+        if (!el) return;
+        if (el.dataset.shift !== undefined) {
+            const shift = Number(el.dataset.shift);
+            const d = shift === 0 ? asDate(data.today) : asDate(day);
+            d.setDate(d.getDate() + shift);
+            trEditId = null;
+            load(iso(d));
+        } else if (el.dataset.pgWeeks) {
+            pgWeeks = Number(el.dataset.pgWeeks); renderProgress(data.progress);
+        } else if (el.dataset.trEdit) {
+            trEditId = el.dataset.trEdit; renderTraining(data.training);
+        } else if (el.dataset.trCancel !== undefined) {
+            trEditId = null; renderTraining(data.training);
+        } else if (el.dataset.trSave !== undefined) {
+            saveTraining(el);
+        } else if (el.dataset.trRemove) {
+            if (confirm('Ta bort passet?')) post('/api/traning/ta_bort', { id: el.dataset.trRemove });
+        } else if (el.dataset.trWeight !== undefined) {
+            data.training.weight = null; renderTraining(data.training);
+        } else if (el.dataset.weightSave !== undefined) {
+            const value = Number(String(document.querySelector('[data-weight]').value).replace(',', '.'));
+            post('/api/traning/vikt', { kg: value });
+        }
+    });
+
+    // ---------- Pass ----------
+    function typeOptions(types, selected) {
+        return Object.entries(types).map(([k, v]) =>
+            `<option value="${esc(k)}" ${k === selected ? 'selected' : ''}>${esc(v)}</option>`).join('');
+    }
+
+    // Samma formulär för nytt pass och för att ändra ett
+    function trForm(tr, s) {
+        const kcalHint = tr.weight ? 'räknas ut' : 'vikt först';   // tomt = uppskattas från typ, tid och vikt
+        return `<div class="tr-form" data-tr-form="${s ? esc(s.id) : ''}">
+            <label>Typ<select data-f="typ">${typeOptions(tr.types, s ? s.typ : 'gym')}</select></label>
+            <label>Start<input data-f="start" type="time" value="${esc(s?.start || '')}"></label>
+            <label>Minuter<input class="n" data-f="minuter" type="number" min="1" max="600" value="${s ? s.minuter : 60}"></label>
+            <label>kcal<input class="n" data-f="kcal" type="number" min="0" max="3000" placeholder="${kcalHint}"
+                   value="${s && s.kcal_egen ? s.kcal : ''}"></label>
+            <button class="primary" data-tr-save>${s ? 'Spara' : 'Lägg till pass'}</button>
+            ${s ? '<button class="ghost" data-tr-cancel>Avbryt</button>' : ''}
+        </div>`;
+    }
+
+    function renderTraining(tr) {
+        if (!tr) return;
+        const rows = tr.sessions.map(s => {
+            if (s.id === trEditId) return trForm(tr, s);
+            const tags = (s.pagar ? '<span class="tag-small">pågår</span>' : '') +
+                (s.kalla === 'automatisk' ? '<span class="tag-small" title="Registrerat av iPhonen när du kom och gick">automatisk</span>' : '') +
+                (s.kalla === 'opengym' || s.opengym ? '<span class="tag-small" title="Loggat i openGym">openGym</span>' : '') +
+                (s.utan_ut ? '<span class="est" title="Telefonen registrerade aldrig att du gick – räknat som 60 min">utan ut</span>' : '');
+            return `<div class="tr-row">
+                <span><button class="tr-type" data-tr-edit="${esc(s.id)}" title="Ändra typ, tid eller längd">${esc(tr.types[s.typ] || s.typ)}</button>${tags}</span>
+                <span class="tr-meta">${s.start ? esc(s.start) + ' · ' : ''}${s.pagar ? 'pågår' : minutesText(s.minuter)}</span>
+                <span class="tr-meta">${s.kcal != null ? '≈ ' + fmt(s.kcal) + ' kcal' : (s.pagar ? '' : 'ange vikt')}</span>
+                <button class="x" data-tr-remove="${esc(s.id)}" title="Ta bort passet" aria-label="Ta bort passet">×</button>
+            </div>`;
+        }).join('');
+        const weeks = tr.weeks.map((w, i) => `<div class="tr-week">
+            <b>${i === 0 ? 'Den här veckan' : 'Vecka ' + w.week}</b>
+            <span>${w.count} pass${w.count ? ' · ' + minutesText(w.minutes) : ''}${w.kcal ? '<br>≈ ' + fmt(w.kcal) + ' kcal' : ''}</span>
+        </div>`).join('');
+        const weight = tr.weight_source === 'vagen'
+            ? `<div class="tr-weight">Kalorierna räknas med ${kg(tr.weight)} kg (veckosnittet från vågen).</div>`
+            : tr.weight
+            ? `<div class="tr-weight">Kalorierna räknas med ${kg(tr.weight)} kg. <button class="link" data-tr-weight>Ändra vikt</button></div>`
+            : `<div class="tr-form"><label>Din vikt (kg) – behövs för att uppskatta kalorier
+                   <input class="n" data-weight type="number" min="30" max="250" step="0.1"></label>
+                   <button class="primary" data-weight-save>Spara</button></div>`;
+        document.getElementById('training').innerHTML =
+            (rows ? `<div class="tr-list">${rows}</div>` : '<p class="none">Inget pass den här dagen.</p>') +
+            (trEditId ? '' : trForm(tr, null)) + weight + `<div class="tr-weeks">${weeks}</div>`;
+    }
+
+    async function saveTraining(btn) {
+        const form = btn.closest('[data-tr-form]');
+        const val = f => form.querySelector(`[data-f="${f}"]`).value;
+        const body = { typ: val('typ'), start: val('start') || null, minuter: Number(val('minuter')),
+                       kcal: val('kcal') === '' ? null : Number(val('kcal')) };
+        const id = form.dataset.trForm;
+        if (id) body.id = id;
+        trEditId = null;
+        await post(id ? '/api/traning/andra' : '/api/traning/pass', body);
+    }
+
+    // ---------- Styrka (openGym) ----------
+    // En liten kurva över uppskattat 1RM per pass
+    function spark(points) {
+        const v = points.map(p => p.e1rm).filter(x => x);
+        if (v.length < 2) return '<svg class="st-spark"></svg>';
+        const lo = Math.min(...v), hi = Math.max(...v), span = hi - lo || 1;
+        const xy = v.map((y, i) => [2 + i * 92 / (v.length - 1), 25 - (y - lo) / span * 22]);
+        const last = xy[xy.length - 1];
+        return `<svg class="st-spark" viewBox="0 0 96 28" preserveAspectRatio="none" aria-hidden="true">
+            <polyline points="${xy.map(p => p.map(n => n.toFixed(1)).join(',')).join(' ')}"/>
+            <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="2.2"/></svg>`;
+    }
+
+    function renderStrength(st) {
+        const box = document.getElementById('strength');
+        if (!st) return;
+        if (!st.kopplad) {
+            box.innerHTML = '<p class="none">Inget från openGym än: ingen profil i ~/opengym, eller så går filen inte att läsa.</p>';
+            return;
+        }
+        if (!st.ovningar.length) {
+            box.innerHTML = '<p class="none">Inga styrkepass i openGym de senaste 12 veckorna.</p>';
+            return;
+        }
+        const l = st.senaste;
+        const last = l ? `<p class="st-last">Senast: <b>${esc(l.namn)}</b> ${asDate(l.datum).getDate()} ${MONTHS[asDate(l.datum).getMonth()]} · ` +
+            l.ovningar.map(o => `${esc(o.namn.toLowerCase())} ${o.set}×${o.reps} ${kg(o.vikt)} kg`).join(', ') + '</p>' : '';
+        const rows = st.ovningar.map(x => {
+            const s = x.senast;
+            const change = x.andring == null ? '' :
+                `<small class="${x.andring > 0 ? 'up' : ''}">${x.andring > 0 ? '+' : ''}${kg(x.andring)} kg på ${x.pass.length} pass</small>`;
+            return `<div class="st-row">
+                <span class="st-name">${esc(x.namn)}<small>${s.set}×${s.reps} · ${kg(s.vikt)} kg</small></span>
+                ${spark(x.pass)}
+                <span class="st-orm">${s.e1rm ? '1RM ≈ ' + kg(s.e1rm) + ' kg' : '–'}${change}</span>
+            </div>`;
+        }).join('');
+        box.innerHTML = last + `<div class="st-list">${rows}</div>`;
+    }
+
+    // ---------- Vikt (vågen) ----------
+    // Kurvan över 90 dagar: en linje per vägning och en svag linje vid veckosnittet
+    function weightCurve(points, avg) {
+        if (points.length < 2) return '';
+        const t0 = asDate(points[0].datum), span = (asDate(points[points.length - 1].datum) - t0) || 1;
+        const v = points.map(p => p.kg).concat(avg ?? []);
+        const lo = Math.min(...v) - 0.3, hi = Math.max(...v) + 0.3;
+        const y = k => (60 - (k - lo) / (hi - lo) * 56).toFixed(1);
+        const xy = points.map(p => `${((asDate(p.datum) - t0) / span * 300).toFixed(1)},${y(p.kg)}`).join(' ');
+        const line = avg != null ? `<line class="avg" x1="0" x2="300" y1="${y(avg)}" y2="${y(avg)}"/>` : '';
+        return `<svg class="wt-curve" viewBox="0 0 300 64" preserveAspectRatio="none" aria-hidden="true">${line}<polyline points="${xy}"/></svg>`;
+    }
+
+    function renderScale(sc) {
+        const box = document.getElementById('scale');
+        if (!sc) return;
+        if (!sc.senaste) {
+            box.innerHTML = '<p class="none">Ingen vägning inläst än. Se instruktionen ' +
+                '"Vikt – genväg" i Obsidian (Jarvis/Instruktioner).</p>';
+            return;
+        }
+        const l = sc.senaste, d = asDate(l.datum);
+        const ch = sc.andring_4v;
+        const change = ch == null ? '' :
+            `<span class="${ch < 0 ? 'down' : ''}">${ch > 0 ? '+' : ch < 0 ? '−' : '±'}${kg(Math.abs(ch))} kg på 4 veckor</span>`;
+        const weeks = sc.veckor.slice(0, 8).map(w => `<div class="tr-row">
+                <span>Vecka ${w.vecka}</span>
+                <span class="tr-meta">${w.vagningar} ${w.vagningar === 1 ? 'vägning' : 'vägningar'}</span>
+                <span class="tr-meta">${w.fett != null ? 'fett ' + kg(w.fett) + ' %' : ''}</span>
+                <span class="tr-meta"><b>${kg(w.kg)} kg</b></span>
+            </div>`).join('');
+        box.innerHTML = `<div class="wt-now">
+                ${sc.snitt_vecka != null ? `<span>Snitt 7 dagar <b>${kg(sc.snitt_vecka)} kg</b></span>` : ''}
+                <span>Senast ${WEEKDAY[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}: ${l.kg != null ? kg(l.kg) + ' kg' : ''}${l.fett != null ? ' · fett ' + kg(l.fett) + ' %' : ''}</span>
+                ${change}
+            </div>` + weightCurve(sc.kurva, sc.snitt_vecka) + `<div class="tr-list">${weeks}</div>`;
+    }
+
+    // ---------- Utveckling: kalorier mot vikt ----------
+    // Två diagram över varandra med samma tidsaxel (aldrig två skalor i samma diagram):
+    // vikten överst (prickar + 7-dagarssnitt), kalorierna under (staplar + dagsmålet).
+    let pgWeeks = null;      // väljs efter hur mycket data som finns, sedan av mig (4/8/12)
+    const signed = (x, unit) => (x > 0 ? '+' : x < 0 ? '−' : '±') + kg(Math.abs(x)) + unit;
+
+    function renderProgress(pg) {
+        const box = document.getElementById('progress');
+        if (!pg) return;
+        const f = pg.forbrukning;
+        const start = firstDataIndex(pg.dagar);
+        if (pgWeeks == null) {
+            const needed = (pg.dagar.length - start) / 7;
+            pgWeeks = needed <= 4 ? 4 : needed <= 8 ? 8 : 12;
+        }
+        let head;
+        if (f.klar) {
+            const trend = Math.abs(f.kg_per_vecka) < 0.05 ? 'hållit vikten'
+                : (f.kg_per_vecka < 0 ? 'gått ner ' : 'gått upp ') + kg(Math.abs(f.kg_per_vecka)) + ' kg i veckan';
+            const goal = Math.abs(f.mal_kg_per_vecka) < 0.05 ? 'håller du vikten'
+                : (f.mal_kg_per_vecka < 0 ? 'går du ner ≈ ' : 'går du upp ≈ ') + kg(Math.abs(f.mal_kg_per_vecka)) + ' kg i veckan';
+            head = `<div class="pg-tdee"><b class="big">≈ ${fmt(f.forbrukning)} kcal</b>
+                <p>Så mycket gör du av med per dag, räknat på de senaste fyra veckorna: du har ätit ${fmt(f.intag)} kcal
+                   i snitt och ${trend}. Äter du enligt målet (${fmt(f.mal)} med träningen) ${goal}.</p></div>`;
+        } else {
+            const part = (have, need, text) => `<span class="${have >= need ? 'ok' : ''}">${have >= need ? '✓' : ''} ${Math.min(have, need)}/${need} ${text}</span>`;
+            head = `<p class="pg-wait">Din verkliga förbrukning räknas ut när det finns fyra veckors data att gå på:<br>` +
+                part(f.matdagar, f.kravs.matdagar, 'färdigloggade matdagar') +
+                part(f.vagningar, f.kravs.vagningar, 'vägningar') +
+                part(f.dagar_vagt, f.kravs.dagar_vagt, 'dagar mellan första och sista vägningen') + '</p>';
+        }
+        const range = [4, 8, 12].map(n => `<button data-pg-weeks="${n}" class="${n === pgWeeks ? 'on' : ''}">${n} veckor</button>`).join('');
+        box.innerHTML = head + `<div class="pg-range">${range}</div><div class="pg-charts" id="pg-charts"></div>` +
+            weekTable(pg);
+        drawProgress(pg);
+    }
+
+    // Första dagen med mat eller vägning (före den finns inget att visa)
+    function firstDataIndex(rows) {
+        const i = rows.findIndex(r => r.kcal || r.kg != null);
+        return i < 0 ? rows.length : i;
+    }
+
+    function drawProgress(pg) {
+        const host = document.getElementById('pg-charts');
+        if (!host) return;
+        const rows = pg.dagar.slice(-pgWeeks * 7);
+        const W = host.clientWidth || 600, L = 40, R = 6, n = rows.length;
+        const step = (W - L - R) / n;
+        const xc = i => L + step * (i + 0.5);
+
+        // Vikten: skala efter vägningarna, minst 2 kg hög så att små svängningar inte ser stora ut
+        const kgs = rows.flatMap(r => [r.kg, r.kg_snitt]).filter(v => v != null);
+        let wTop = '', HW = 110;
+        if (kgs.length) {
+            let lo = Math.min(...kgs), hi = Math.max(...kgs);
+            if (hi - lo < 2) { const m = (hi + lo) / 2; lo = m - 1; hi = m + 1; }
+            lo = Math.floor(lo * 2) / 2; hi = Math.ceil(hi * 2) / 2;
+            const y = v => 8 + (hi - v) / (hi - lo) * (HW - 16);
+            const ticks = [lo, (lo + hi) / 2, hi];
+            const grid = ticks.map(t => `<line class="pg-grid" x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/>
+                <text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${kg(t)}</text>`).join('');
+            const dots = rows.map((r, i) => r.kg != null ? `<circle class="pg-dot" cx="${xc(i)}" cy="${y(r.kg)}" r="3"/>` : '').join('');
+            const pts = rows.map((r, i) => r.kg_snitt != null ? `${xc(i).toFixed(1)},${y(r.kg_snitt).toFixed(1)}` : null);
+            // Linjen bryts där det inte finns någon vägning på en vecka
+            const parts = pts.join(' ').split(/\s*null\s*/).map(p => p.trim()).filter(p => p.includes(' '));
+            const lines = parts.map(p => `<polyline class="pg-kg" points="${p}"/>`).join('');
+            wTop = `<div class="pg-title"><span>Vikt, kg</span><span><i class="line" style="background:var(--accent)"></i>snitt 7 dagar</span>
+                    <span><i style="background:var(--accent);opacity:.35;border-radius:50%"></i>vägning</span></div>
+                <svg height="${HW}" data-pg-svg>${grid}${lines}${dots}</svg>`;
+        } else {
+            wTop = '<p class="none">Ingen vägning de här veckorna.</p>';
+        }
+
+        // Kalorierna: staplar mot dagsmålet (steglinje, eftersom målet ändras med träningen)
+        const HK = 140, BASE = HK - 20;
+        const kmax = Math.max(1000, ...rows.map(r => Math.max(r.kcal, r.mal))) * 1.08;
+        const yk = v => BASE - v / kmax * (BASE - 6);
+        const kt = [0, 1000, 2000, 3000, 4000].filter(t => t <= kmax);
+        const kgrid = kt.map(t => `<line class="pg-grid" x1="${L}" x2="${W - R}" y1="${yk(t)}" y2="${yk(t)}"/>
+            <text x="${L - 6}" y="${yk(t) + 4}" text-anchor="end">${t ? t / 1000 + ' k' : '0'}</text>`).join('');
+        const bw = Math.max(1, Math.min(14, step - 2));
+        const bars = rows.map((r, i) => {
+            if (!r.kcal) return '';
+            const cls = !r.komplett ? 'half' : (r.kcal > r.mal ? 'over' : '');
+            const h = BASE - yk(r.kcal), x = xc(i) - bw / 2;
+            const rad = Math.min(2, bw / 2);
+            return `<path class="pg-bar ${cls}" d="M${x},${BASE} V${yk(r.kcal) + rad} q0,-${rad} ${rad},-${rad} H${x + bw - rad} q${rad},0 ${rad},${rad} V${BASE} Z"/>`;
+        }).join('');
+        const g0 = Math.max(0, firstDataIndex(rows));
+        const goal = g0 >= n ? '' : 'M' + rows.slice(g0).map((r, j) => {
+            const i = g0 + j;
+            return `${(L + step * i).toFixed(1)},${yk(r.mal).toFixed(1)} H${(L + step * (i + 1)).toFixed(1)}`;
+        }).join(' L');
+        // Måndagar på tidsaxeln
+        const labels = rows.map((r, i) => {
+            const d = asDate(r.datum);
+            // Varannan måndag när det är trångt (12 veckor, eller smalt i mobilen)
+            const every = step * 7 < 56 ? 2 : 1;
+            const monday = Math.round((asDate(r.datum) - asDate(rows[0].datum)) / 6048e5);
+            if (d.getDay() !== 1 || monday % every) return '';
+            return `<text x="${L + step * i}" y="${HK - 4}">${d.getDate()} ${MONTHS[d.getMonth()]}</text>`;
+        }).join('');
+        const kBottom = `<div class="pg-title"><span>Ätit, kcal</span><span><i style="background:#CDBFAE"></i>under målet</span>
+                <span><i style="background:#8F7E6C"></i>över målet</span>
+                <span><i style="background:#CDBFAE;opacity:.35"></i>räknas inte</span>
+                <span><i class="line" style="background:var(--text);opacity:.55"></i>dagsmål</span></div>
+            <svg height="${HK}" data-pg-svg>${kgrid}${bars}<path class="pg-goal" d="${goal}"/>${labels}</svg>`;
+
+        host.innerHTML = wTop + kBottom + '<div class="pg-tip" hidden></div>';
+
+        // Hovra (eller tryck i mobilen): en linje genom båda diagrammen och en ruta med dagen
+        const tip = host.querySelector('.pg-tip');
+        const show = ev => {
+            const rect = host.getBoundingClientRect();
+            const i = Math.floor((ev.clientX - rect.left - L) / step);
+            host.querySelectorAll('.pg-cross').forEach(e => e.remove());
+            if (i < 0 || i >= n) { tip.hidden = true; return; }
+            const r = rows[i], d = asDate(r.datum), x = xc(i);
+            host.querySelectorAll('[data-pg-svg]').forEach(svg => svg.insertAdjacentHTML('beforeend',
+                `<line class="pg-cross" x1="${x}" x2="${x}" y1="0" y2="${svg.getAttribute('height')}"/>`));
+            tip.innerHTML = `<b>${DAY_LONG[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}</b><br>` +
+                (r.kcal ? `${fmt(r.kcal)} kcal <span>av ${fmt(r.mal)}${r.komplett ? '' : ' · räknas inte'}</span><br>` +
+                          `${fmt(r.protein)} g protein<br>` : '<span>ingen mat loggad</span><br>') +
+                (r.kg != null ? `${kg(r.kg)} kg` + (r.kg_snitt != null ? ` <span>· snitt ${kg(r.kg_snitt)}</span>` : '') + '<br>' : '') +
+                (r.pass ? `<span>${r.pass} pass · ≈ ${fmt(r.traning_kcal)} kcal</span>` : '');
+            tip.hidden = false;
+            const tw = tip.offsetWidth;
+            tip.style.left = Math.max(0, Math.min(rect.width - tw, x + 12 > rect.width - tw ? x - tw - 12 : x + 12)) + 'px';
+        };
+        host.onpointermove = show;
+        host.onpointerdown = show;
+        host.onpointerleave = () => { tip.hidden = true; host.querySelectorAll('.pg-cross').forEach(e => e.remove()); };
+    }
+
+    function weekTable(pg) {
+        if (!pg.veckor.length) return '';
+        const pmal = pg.protein_mal;
+        const rows = pg.veckor.map(w => `<div class="tr-row">
+                <span>Vecka ${w.vecka}<small>${w.matdagar} ${w.matdagar === 1 ? 'matdag' : 'matdagar'} räknade</small></span>
+                <span class="tr-meta">${w.kcal != null ? `<b>${fmt(w.kcal)}</b> kcal <small>mål ${fmt(w.mal)}</small>` : '–'}</span>
+                <span class="tr-meta">${w.protein != null ? `${fmt(w.protein)} g protein${pmal ? `<small>mål ${pmal}</small>` : ''}` : ''}</span>
+                <span class="tr-meta">${w.pass} pass</span>
+                <span class="tr-meta">${w.kg != null ? kg(w.kg) + ' kg' + (w.andring != null ? `<small>${signed(w.andring, ' kg')}</small>` : '') : ''}</span>
+            </div>`).join('');
+        return `<div class="pg-title" style="margin-top:28px">Veckorna (snitt per dag)</div><div class="tr-list pg-weeks">${rows}</div>`;
+    }
+
+    window.addEventListener('resize', () => { if (data) drawProgress(data.progress); });
+
+    // ---------- Sömn ----------
+    function renderSleep(sl) {
+        const box = document.getElementById('sleep');
+        if (!sl) return;
+        if (!sl.nights.length) {
+            box.innerHTML = '<p class="none">Ingen sömn inläst den senaste veckan. Se instruktionen ' +
+                '"Sömn – genväg" i Obsidian (Jarvis/Instruktioner).</p>';
+            return;
+        }
+        const names = { djup: 'djup', karn: 'kärn', rem: 'REM' };
+        const rows = sl.nights.map(n => {
+            const d = asDate(n.datum);
+            const phases = Object.entries(n.faser || {}).map(([k, m]) => `${names[k]} ${minutesText(m)}`).join(' · ');
+            const wakes = n.uppvak ? `vaken ${n.uppvak} ggr · ${minutesText(n.vaken)}` : 'inga uppvak';
+            return `<div class="tr-row">
+                <span>Natten till ${WEEKDAY[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}${phases ? `<span class="sl-phases">${esc(phases)}</span>` : ''}</span>
+                <span class="tr-meta">${esc(n.lade_mig)}–${esc(n.vaknade)}</span>
+                <span class="tr-meta" title="${n.bara_sangen ? 'Tid i sängen minus uppvaken' : 'Summan av sömnfaserna'}"><b>${minutesText(n.somn)}</b> sömn</span>
+                <span class="tr-meta">${wakes}</span>
+            </div>`;
+        }).join('');
+        const a = sl.average;
+        box.innerHTML = `<p class="sl-avg">Snitt ${a.natter === 1 ? 'en natt' : a.natter + ' nätter'}: ` +
+            `<b>${minutesText(a.somn)}</b> sömn · ${String(a.uppvak).replace('.', ',')} uppvak per natt</p>` +
+            `<div class="tr-list">${rows}</div>`;
+    }
+
+    load();
+</script>
+</body>
+</html>

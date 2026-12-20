@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>html { touch-action: manipulation; }</style><script>document.addEventListener('gesturestart', e => e.preventDefault());</script>   <!-- ingen zoom i mobilappen (nyp eller dubbeltryck) -->
+<title>Plan</title>
+<style>
+    /* Samma lugna färger som Studiecoach (studier.html) och resten av appen. */
+    :root {
+        --bg: #FBF8F2;
+        --paper: #FFFDF9;
+        --text: #2A2420;
+        --muted: #786C60;
+        --faint: #A89C8E;
+        --line: #E4DCCF;
+        --done: #2A2420;
+        --late: #B5532F;
+        --accent: #C96442;
+        --serif: ui-serif, "New York", "Iowan Old Style", "Charter", "Georgia", serif;
+        --sans: -apple-system, BlinkMacSystemFont, system-ui, "Helvetica Neue", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans);
+                 font-size: 14px; -webkit-font-smoothing: antialiased; }
+    main { padding: 40px 32px 64px; }
+    button, input, select { font: inherit; color: inherit; }
+
+    .date { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+    .head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-top: 8px; }
+    h1 { font-family: var(--serif); font-weight: 400; font-size: 30px; margin: 0; letter-spacing: -0.01em; }
+    .span { color: var(--muted); }
+    .nav { margin-left: auto; display: flex; gap: 2px; align-items: center; }
+    .nav button, .btn { background: none; border: 1px solid transparent; border-radius: 4px;
+                        color: var(--muted); padding: 4px 10px; cursor: pointer; font-size: 13px; }
+    .nav button:hover, .btn:hover { border-color: var(--line); color: var(--text); }
+    .nav button.on { color: var(--text); border-color: var(--line); }
+    .btn.primary { border-color: var(--text); color: var(--text); margin-left: 8px; }
+    .btn.primary:hover { background: var(--text); color: var(--bg); }
+
+    .progress { font-size: 13px; color: var(--muted); margin: 20px 0 0; }
+    .bar { height: 2px; background: var(--line); margin-top: 10px; }
+    .bar i { display: block; height: 2px; background: var(--done); }
+
+    .notice { border: 1px solid #E8C3B2; border-radius: 4px; padding: 10px 14px; margin: 18px 0 0;
+              color: var(--late); font-size: 13.5px; line-height: 1.5; }
+    .notice b { font-weight: 600; }
+
+    /* --- Veckan: en kolumn per dag --- */
+    .week-scroll { overflow-x: auto; margin: 32px -4px 0; padding: 0 4px 8px; }
+    .week { display: grid; grid-template-columns: repeat(7, minmax(150px, 1fr)); gap: 14px; min-width: 1100px; }
+    .day { display: flex; flex-direction: column; gap: 12px; }
+    .day-head { display: flex; align-items: baseline; gap: 6px; padding: 0 2px 8px;
+                border-bottom: 1px solid var(--line); min-height: 30px; }
+    .day-head b { font-weight: 600; text-transform: capitalize; }
+    .day-head .num { color: var(--muted); }
+    .day-head .count { margin-left: auto; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+    .day.today .day-head { border-bottom: 2px solid var(--text); }
+    .day.today .day-head b::after { content: "idag"; font-weight: 400; font-size: 10px; letter-spacing: .08em;
+                                    text-transform: uppercase; color: var(--bg); background: var(--done);
+                                    border-radius: 2px; padding: 1px 5px; margin-left: 6px; vertical-align: 1px; }
+    .day.past { opacity: .55; }
+    /* "Dålig dag" ligger i dagens rubrik och syns när musen är över dagen (eller när den är på) */
+    .day-head { position: relative; }
+    .bad-btn { position: absolute; right: 0; bottom: 8px; background: var(--bg); border: 0; padding: 0 0 0 6px;
+               font-size: 11px; color: var(--faint); cursor: pointer; white-space: nowrap; }
+    .bad-btn:hover { color: var(--text); text-decoration: underline; }
+    .day.bad .bad-btn { color: var(--late); }
+    @media (hover: hover) {
+        .day:not(:hover):not(.bad) .bad-btn:not(:focus-visible) { opacity: 0; pointer-events: none; }
+        .slot:not(:hover) .add:not(:focus-visible) { opacity: 0; }   /* "+ Lägg till" bara när musen är där */
+    }
+
+    /* En del av dagen: ingen egen ruta, bara en rubrik med en tunn linje som visar hur full den är */
+    .slot { border-radius: 8px; padding: 6px; margin: 0 -6px; min-height: 64px;
+            display: flex; flex-direction: column; gap: 8px; transition: background .12s, box-shadow .12s; }
+    .slot.drop { background: var(--paper); box-shadow: inset 0 0 0 1px var(--text); }
+    .slot-head { display: flex; flex-direction: column; gap: 5px; font-size: 10.5px; letter-spacing: .08em;
+                 text-transform: uppercase; color: var(--faint); }
+    .meter { height: 2px; border-radius: 1px; background: var(--line); overflow: hidden; }
+    .meter i { display: block; height: 100%; background: var(--faint); }
+    .meter.over i { background: var(--late); }
+    .day.past .meter { visibility: hidden; }
+    .pass { font-size: 11.5px; color: var(--muted); line-height: 1.35; background: none; border: 0; padding: 0;
+            text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pass:hover { color: var(--text); }
+    .pass.skipped { color: var(--faint); text-decoration: line-through; }
+    .pass span { font-variant-numeric: tabular-nums; margin-right: 4px; color: var(--faint); }
+    .buffer { font-size: 12px; color: var(--faint); }
+
+    .card { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 10px;
+            display: grid; grid-template-columns: 16px 1fr; gap: 8px; cursor: grab; position: relative;
+            box-shadow: 0 1px 2px rgba(42,36,32,.04); }
+    .card.late { box-shadow: inset 2px 0 0 var(--late), 0 1px 2px rgba(42,36,32,.04); }   /* efter deadline */
+    .card.done { background: none; box-shadow: none; border-color: transparent; }
+    .card.done .meta { display: none; }
+    .card:hover { border-color: var(--faint); }
+    /* Dra: kortet lyfts (skugga, lite större) och följer musen eller fingret; platsen det kom från syns svagt */
+    .card { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    .card.dragging { opacity: .3; }
+    .card.ghost { position: fixed; z-index: 50; margin: 0; pointer-events: none; cursor: grabbing;
+                  box-shadow: 0 14px 30px -8px rgba(42,36,32,.35), 0 2px 6px rgba(42,36,32,.12); will-change: transform; }
+    body.drag-on, body.drag-on * { cursor: grabbing !important; }
+    .card .box { width: 14px; height: 14px; margin-top: 2px; border: 1px solid var(--muted); border-radius: 3px;
+                 background: none; padding: 0; cursor: pointer; position: relative; }
+    .card.done .box { background: var(--done); border-color: var(--done); }
+    .card.done .box::after { content: ""; position: absolute; left: 4px; top: 1px; width: 3px; height: 7px;
+                             border: solid var(--bg); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+    .card .title { line-height: 1.35; overflow-wrap: anywhere; }
+    .card.done .title { color: var(--faint); text-decoration: line-through; }
+    .card .meta { grid-column: 2; font-size: 11.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0 6px; margin-top: 3px; }
+    .card .moved { color: var(--late); }
+    .card .waiting { color: var(--muted); font-style: italic; }
+    .card .tools { position: absolute; top: 4px; right: 4px; display: none; gap: 2px; background: var(--paper); }
+    .card:hover .tools { display: flex; }
+    .card .tools button { background: none; border: 0; color: var(--faint); cursor: pointer; padding: 0 4px; font-size: 13px; }
+    .card .tools button:hover { color: var(--text); }
+
+    .add { background: none; border: 0; color: var(--faint); font-size: 12.5px; text-align: left;
+           padding: 2px 0 0; cursor: pointer; }
+    .add:hover { color: var(--text); }
+    form.edit { display: flex; flex-direction: column; gap: 6px; background: var(--paper);
+                border: 1px solid var(--text); border-radius: 5px; padding: 7px; }
+    form.edit input, form.edit select { border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px;
+                                        background: var(--bg); width: 100%; }
+    form.edit .row { display: flex; gap: 6px; }
+    form.edit .row select { flex: 1; }
+    form.edit button { border: 1px solid var(--line); background: none; border-radius: 4px; padding: 3px 8px; cursor: pointer; }
+    form.edit button[type=submit] { border-color: var(--text); }
+    form.edit .remove { border: 0; color: var(--late); align-self: flex-start; padding: 2px 0; font-size: 12.5px; }
+
+    .rules { margin-top: 48px; max-width: 760px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .rules summary { cursor: pointer; color: var(--faint); font-size: 13px; list-style: none; }
+    .rules summary::-webkit-details-marker { display: none; }
+    .rules summary:hover { color: var(--text); }
+    .rules[open] summary { margin-bottom: 10px; }
+    .rules ol { padding-left: 20px; margin: 0; }
+    :focus-visible { outline: 1px solid var(--text); outline-offset: 2px; }
+
+    @media (max-width: 700px) {
+        main { padding: 24px 16px 48px; }
+        .week { grid-template-columns: 1fr; min-width: 0; }
+        .nav { margin-left: 0; }
+    }
+    /* Apple-detaljer (se .claude/skills/apple-design): knappar svarar när de trycks ner och fjädrar tillbaka */
+    h1 { letter-spacing: -0.02em; }
+    button { transition: transform .5s linear(0, 0.057, 0.174, 0.312, 0.444, 0.559, 0.658, 0.738, 0.800, 0.850, 0.888,
+             0.916, 0.938, 0.954, 0.966, 0.975, 0.982, 0.987, 0.991, 0.993, 0.995, 0.996, 0.997, 0.998, 1),
+             color .15s, background-color .15s, border-color .15s; -webkit-tap-highlight-color: transparent; }
+    button:active:not(:disabled) { transform: scale(.96); transition-duration: 80ms; }
+    @media (prefers-reduced-motion: reduce) { button:active:not(:disabled) { transform: none; opacity: .7; } }
+
+    /* ---------- Mobilen: som en iPhone-app (dagarna som rubriker, delarna av dagen som kort) ---------- */
+    @media (max-width: 700px) {
+        :root { --card: #FFFFFF; --cardline: rgba(120,90,60,.12);
+                --cardshadow: 0 1px 2px rgba(60,40,20,.05), 0 8px 20px -14px rgba(60,40,20,.25); }
+        main { padding: 34px 16px 56px; }   /* luft överst: iPhone suddar ut det närmast statusfältet */
+        .nav button, .btn { border-radius: 999px; padding: 5px 12px; }
+        .bar { height: 6px; border-radius: 3px; background: #EDE5D9; }
+        .bar i { height: 6px; border-radius: 3px; background: var(--accent); }
+        .week { gap: 34px; }
+        .day { gap: 14px; }
+        .week-scroll { margin-top: 26px; }
+        .day.past { opacity: .6; }
+
+        /* Dagens rubrik stannar överst när man rullar (glas, som i Kalender) */
+        .day-head { position: sticky; top: 0; z-index: 5; margin: 0 -16px; padding: 14px 16px 10px; min-height: 0;
+                    background: rgba(251,248,242,.82); border-bottom: 1px solid var(--cardline);
+                    -webkit-backdrop-filter: blur(20px) saturate(170%); backdrop-filter: blur(20px) saturate(170%); }
+        .day.today .day-head { border-bottom: 1px solid var(--cardline); }
+        .day-head b { font-size: 18px; font-weight: 600; }
+        .day-head .num { font-size: 18px; }
+        .day.today .day-head b::after { border-radius: 999px; padding: 2px 7px; background: var(--accent); }
+        .bad-btn { position: static; background: none; margin-left: auto; font-size: 13px; padding: 2px 0; }
+        .day.today .count, .day.bad .count { margin-left: 10px; }
+        .day:not(.today):not(.bad) .bad-btn { display: none; }   /* bara idag, så att varje dag inte bär samma knapp */
+        .day-head .count { font-size: 13px; }
+
+        /* Förmiddag och eftermiddag som vita kort, korten inuti som rader med tunna linjer */
+        .slot, .slot.em { background: var(--card); border: 0; border-radius: 14px; box-shadow: var(--cardshadow);
+                          padding: 13px 0 2px; gap: 0; min-height: 0; border-radius: 16px; margin: 0; }
+        .slot.drop { box-shadow: var(--cardshadow), inset 0 0 0 2px var(--accent); }
+        .slot-head { padding: 0 16px 8px; }
+        .pass, .buffer { padding: 0 16px 8px; }
+        .card { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 14px 16px;
+                grid-template-columns: 22px 1fr; column-gap: 12px; align-items: center; }
+        .card:hover { border-color: transparent; }
+        .slot-head ~ .card, .pass ~ .card { border-top: 1px solid var(--cardline); }
+        .card .box { width: 22px; height: 22px; margin: 0; border-radius: 50%; border: 1.5px solid var(--faint); grid-row: 1 / 3; }
+        .card.done .box { background: var(--accent); border-color: var(--accent); }
+        .card.done .box::after { left: 7px; top: 3px; width: 5px; height: 10px; border-width: 0 2px 2px 0; }
+        .card .meta { font-size: 12.5px; margin-top: 2px; }
+        /* Ändra och ta bort: tryck på kortet (formuläret har Ta bort), så raderna slipper två knappar var */
+        .card .tools { display: none !important; }
+        .card.late { box-shadow: inset 3px 0 0 var(--late); }
+        /* Kortet som dras: lyft, vitt och rundat */
+        .card.ghost { background: var(--card); border-radius: 12px; padding-right: 14px; }
+        .card.ghost .tools { display: none; }
+        .add { padding: 13px 16px 11px; border-top: 1px solid var(--cardline); width: 100%; font-size: 14px; }
+        form.edit { margin: 6px 10px 8px; border-radius: 12px; }
+        form.edit input, form.edit select { font-size: 16px; border-radius: 9px; padding: 8px 10px; }
+        form.edit button { border-radius: 9px; padding: 7px 12px; }
+        form.edit .remove { padding: 6px 0; font-size: 15px; }
+    }
+</style>
+</head>
+<body>
+<main>
+    <div class="date" id="date">Plan</div>
+    <div class="head">
+        <h1 id="title">Läser planen…</h1><span class="span" id="span"></span>
+        <div class="nav">
+            <button data-week="-1" aria-label="Förra veckan">‹</button>
+            <button data-week="0" id="this-week">Denna vecka</button>
+            <button data-week="+1" aria-label="Nästa vecka">›</button>
+            <button class="btn primary" id="suggest" title="Gör kort av det som ska vara klart enligt Studiecoach">Föreslå veckan</button>
+        </div>
+    </div>
+    <div class="progress" id="progress"></div>
+    <div id="notices"></div>
+    <div class="week-scroll"><div class="week" id="week"></div></div>
+
+    <details class="rules">
+        <summary>Hur planen fungerar ›</summary>
+        <ol>
+            <li>När dagen är slut flyttas det som inte blev gjort till första dagen med plats. Det med närmast deadline går först. Kortet visar hur många gånger det flyttats.</li>
+            <li>Söndag eftermiddag är buffert: där läggs inga förslag, men det som flyttas får plats.</li>
+            <li><b>Dålig dag</b> krymper dagen till det viktigaste kortet och flyttar resten fram. Dagen räknas ändå som gjord.</li>
+            <li>Blev inget gjort igår börjar dagen med det minsta kortet. Aldrig två missade dagar i rad.</li>
+            <li>Pass i schemat tar plats från sin del av dagen. Går du inte på ett pass, klicka på det så räknas det bort.</li>
+            <li>Linjen under förmiddag och eftermiddag visar hur full den delen är. Röd linje betyder att det är mer än som får plats: dra något till en annan dag eller ta bort det.</li>
+            <li>Ett kort med röd kant till vänster ligger efter sin deadline. ↻ 2 betyder att kortet flyttats två gånger.</li>
+        </ol>
+        <p>Dra korten för att flytta dem, tryck på ett kort för att ändra eller ta bort det. Kort från Studiecoach bockas av i Obsidian också. Planen skrivs till <i>Veckoplan.md</i> i Obsidian.</p>
+    </details>
+</main>
+
+<script src="/ko.js"></script>
+<script>
+    const JARVIS_TOKEN = '__JARVIS_TOKEN__';
+    const MONTHS = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti',
+                    'september', 'oktober', 'november', 'december'];
+    let offset = 0;      // 0 = den här veckan
+    let data = null;
+    let editing = null;  // {id} när ett kort ändras, {day, slot} när ett nytt läggs till
+
+    function esc(s) {
+        return String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    }
+    function mins(m) {
+        if (m < 60) return `${m} min`;
+        return m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
+    }
+
+    async function api(path, body) {
+        const res = await fetch(path, {
+            method: body ? 'POST' : 'GET',
+            headers: { 'X-Jarvis-Token': JARVIS_TOKEN, 'Content-Type': 'application/json' },
+            body: body ? JSON.stringify({ ...body, vecka: offset }) : undefined
+        });
+        if (!res.ok) throw new Error(await res.text());
+        return res.json();
+    }
+
+    async function change(body) {
+        const full = { ...body, vecka: offset, beskrivning: describe(body) };
+        try {
+            const answer = await api('/api/plan', full);
+            if (Ko.queued(answer)) applyLocal(body);   // datorn sover: ändringen väntar i mobilen
+            else { data = answer; await applyQueued(); }
+            render();
+        } catch (e) {
+            if (e instanceof TypeError && await Ko.fallback('/api/plan', full)) { applyLocal(body); render(); return; }
+            alert(e instanceof TypeError ? 'Bengan sover – det här går först när datorn är vaken.'
+                                         : 'Kunde inte spara: ' + e.message);
+            load();
+        }
+    }
+
+    // ---------- Ändringar som väntar på att datorn vaknar (mobilen, se ko.js) ----------
+    function describe(b) {
+        const c = data && data.days.flatMap(d => [...d.slots.fm.cards, ...d.slots.em.cards]).find(x => x.id === b.id);
+        const what = { klar: b.klar ? 'Bockat av' : 'Ångrat', flytta: 'Flyttat', andra: 'Ändrat', ta_bort: 'Tagit bort' }[b.gor];
+        return what && c ? `${what}: ${c.title}` : 'En ändring i Plan';
+    }
+    async function applyQueued() {
+        for (const item of await Ko.items('/api/plan')) applyLocal(item.body);
+    }
+    // Samma ändring som servern gör, fast bara på skärmen tills den sparats
+    function applyLocal(b) {
+        const slots = data.days.flatMap(d => ['fm', 'em'].map(key => ({ day: d, slot: d.slots[key], key })));
+        const from = slots.find(x => x.slot.cards.some(c => c.id === b.id));
+        if (!from) return;
+        const i = from.slot.cards.findIndex(c => c.id === b.id);
+        const card = from.slot.cards[i];
+        card.waiting = true;
+        const count = (day, sign) => {
+            day.total += sign; data.total += sign;
+            if (card.done) { day.done += sign; data.done += sign; }
+        };
+        if (b.gor === 'klar' && card.done !== b.klar) {
+            card.done = b.klar;
+            from.day.done += b.klar ? 1 : -1;
+            data.done += b.klar ? 1 : -1;
+        } else if (b.gor === 'andra') {
+            from.slot.used += b.minuter - card.minutes;
+            Object.assign(card, { title: b.titel, minutes: b.minuter });
+        } else if (b.gor === 'ta_bort' || b.gor === 'flytta') {
+            from.slot.cards.splice(i, 1);
+            from.slot.used -= card.minutes;
+            count(from.day, -1);
+            const to = b.gor === 'flytta' && slots.find(x => x.day.date === b.dag && x.key === b.del);
+            if (!to) return;   // borttaget, eller flyttat till en annan vecka
+            const j = b.fore ? to.slot.cards.findIndex(c => c.id === b.fore) : -1;
+            to.slot.cards.splice(j < 0 ? to.slot.cards.length : j, 0, card);
+            to.slot.used += card.minutes;
+            count(to.day, 1);
+        }
+    }
+    Ko.listen(() => load());   // kön skickad: läs om planen från datorn
+    Ko.sendNow(JARVIS_TOKEN);   // skicka det som väntar, om datorn är vaken
+
+    function editForm(card, day, slot) {
+        const choices = data.minute_choices.map(m =>
+            `<option value="${m}" ${(card ? card.minutes : 60) === m ? 'selected' : ''}>${mins(m)}</option>`).join('');
+        return `<form class="edit" data-id="${card ? esc(card.id) : ''}" data-day="${esc(day)}" data-slot="${esc(slot)}">
+                    <input name="titel" maxlength="200" placeholder="Vad ska göras?" value="${card ? esc(card.title) : ''}" required>
+                    <div class="row"><select name="minuter">${choices}</select>
+                        <button type="submit">Spara</button><button type="button" data-cancel>Avbryt</button></div>
+                    ${card ? '<button type="button" class="remove" data-remove>Ta bort</button>' : ''}
+                </form>`;
+    }
+
+    function cardHtml(c, day, slot) {
+        if (editing && editing.id === c.id) return editForm(c, day, slot);
+        const meta = [c.course, mins(c.minutes)].filter(Boolean).map(esc);
+        if (c.moved) meta.push(`<span class="moved" title="Flyttad ${c.moved} ${c.moved === 1 ? 'gång' : 'gånger'}">↻ ${c.moved}</span>`);
+        if (c.waiting) meta.push(`<span class="waiting" title="Sparas när datorn är vaken">väntar på datorn</span>`);
+        return `<div class="card ${c.done ? 'done' : ''} ${c.late && !c.done ? 'late' : ''}" data-id="${esc(c.id)}"
+                     ${c.late ? 'title="Efter deadline"' : ''}>
+                    <button class="box" data-toggle aria-label="Klar" aria-pressed="${c.done}"></button>
+                    <span class="title">${esc(c.title)}</span>
+                    <span class="meta">${meta.join('<span>·</span>')}</span>
+                    <span class="tools"><button data-edit title="Ändra">✎</button><button data-delete title="Ta bort">×</button></span>
+                </div>`;
+    }
+
+    function slotHtml(d, key) {
+        const s = d.slots[key];
+        const passes = s.passes.map(p => `<button class="pass ${p.skipped ? 'skipped' : ''}" data-pass="${esc(p.key)}"
+                data-on="${!p.skipped}" title="${p.skipped ? 'Går ändå – klicka för att ta tillbaka' : 'Går inte? Klicka så tar passet ingen plats'}">
+                <span>${esc(p.time)}</span>${esc(p.text)}</button>`).join('');
+        const adding = editing && !editing.id && editing.day === d.date && editing.slot === key;
+        const over = s.used > s.cap && !d.past;
+        const pct = s.cap ? Math.min(100, Math.round(100 * s.used / s.cap)) : (s.used ? 100 : 0);
+        const meter = `<div class="meter ${over ? 'over' : ''}" title="${s.used} av ${s.cap} min"><i style="width:${pct}%"></i></div>`;
+        return `<div class="slot ${key}" data-day="${esc(d.date)}" data-slot="${key}">
+                    <div class="slot-head"><span>${esc(s.name)}</span>${meter}</div>
+                    ${passes}
+                    ${s.buffer && !s.cards.length ? '<div class="buffer">Buffert</div>' : ''}
+                    ${s.cards.map(c => cardHtml(c, d.date, key)).join('')}
+                    ${adding ? editForm(null, d.date, key) : d.past ? '' : `<button class="add" data-add>+ Lägg till</button>`}
+                </div>`;
+    }
+
+    function dayHtml(d) {
+        const bad = d.past ? '' : `<button class="bad-btn" data-bad="${esc(d.date)}" data-on="${!d.bad}">
+                                       ${d.bad ? 'Dålig dag – ångra' : 'Dålig dag'}</button>`;
+        return `<div class="day ${d.today ? 'today' : ''} ${d.past ? 'past' : ''} ${d.bad ? 'bad' : ''}">
+                    <div class="day-head"><b>${esc(d.name.slice(0, 3))}</b><span class="num">${d.day}</span>
+                        ${bad}<span class="count">${d.total ? `${d.done}/${d.total}` : ''}</span></div>
+                    ${slotHtml(d, 'fm')}
+                    ${slotHtml(d, 'em')}
+                </div>`;
+    }
+
+    function render() {
+        const today = new Date(data.today + 'T12:00:00');
+        document.getElementById('date').textContent =
+            `Plan · ${today.toLocaleDateString('sv-SE', { weekday: 'long' })} ${today.getDate()} ${MONTHS[today.getMonth()]}`;
+        document.getElementById('title').textContent = data.title;
+        document.getElementById('span').textContent = data.span;
+        document.getElementById('this-week').classList.toggle('on', offset === 0);
+        const pct = data.total ? Math.round(100 * data.done / data.total) : 0;
+        document.getElementById('progress').innerHTML = data.total
+            ? `${data.done} av ${data.total} klara<div class="bar"><i style="width:${pct}%"></i></div>`
+            : 'Inget planerat än. Tryck på <b>Föreslå veckan</b> eller lägg till själv.';
+        const notices = [];
+        if (data.restart) notices.push('<b>Igår blev inget gjort.</b> Börja med det översta kortet – bara det räcker.');
+        if (data.over) notices.push(`<b>${data.over === 1 ? 'En del av en dag är' : data.over + ' delar av dagar är'} för full</b> (röd linje). Dra något till en dag med plats.`);
+        document.getElementById('notices').innerHTML = notices.map(n => `<div class="notice">${n}</div>`).join('');
+        document.getElementById('week').innerHTML = data.days.map(dayHtml).join('');
+        const input = document.querySelector('form.edit input');
+        if (input) input.focus();
+    }
+
+    async function load() {
+        try {
+            data = await api('/api/plan?vecka=' + offset);
+            await applyQueued();
+            render();
+            // Börja vid dagens kolumn när veckan är bredare än fönstret
+            const today = document.querySelector('.day.today');
+            const scroller = document.querySelector('.week-scroll');
+            if (today) scroller.scrollLeft = today.offsetLeft - scroller.offsetLeft - 4;
+        } catch (e) {
+            document.getElementById('title').textContent = 'Kunde inte läsa planen.';
+        }
+    }
+
+    // ---------- Klick ----------
+    document.addEventListener('click', ev => {
+        const t = ev.target;
+        const nav = t.closest('[data-week]');
+        if (nav) {
+            const w = nav.dataset.week;
+            offset = w === '0' ? 0 : offset + Number(w);
+            editing = null;
+            load();
+            return;
+        }
+        if (t.closest('#suggest')) { change({ gor: 'foresla' }); return; }
+        const pass = t.closest('[data-pass]');
+        if (pass) { change({ gor: 'hoppa_over', pass: pass.dataset.pass, pa: pass.dataset.on === 'true' }); return; }
+        const bad = t.closest('[data-bad]');
+        if (bad) {
+            const on = bad.dataset.on === 'true';
+            if (!on || confirm('Dålig dag: behåll det viktigaste kortet och flytta resten framåt?'))
+                change({ gor: 'dalig_dag', dag: bad.dataset.bad, pa: on });
+            return;
+        }
+        if (t.closest('[data-cancel]')) { editing = null; render(); return; }
+        if (t.closest('[data-remove]')) {
+            const id = t.closest('form').dataset.id;
+            const c = data.days.flatMap(d => [...d.slots.fm.cards, ...d.slots.em.cards]).find(x => x.id === id);
+            if (c && confirm(`Ta bort "${c.title}"?`)) { editing = null; change({ gor: 'ta_bort', id }); }
+            return;
+        }
+        if (t.closest('[data-add]')) {
+            const slot = t.closest('.slot');
+            editing = { day: slot.dataset.day, slot: slot.dataset.slot };
+            render();
+            return;
+        }
+        const card = t.closest('.card');
+        if (!card) return;
+        const id = card.dataset.id;
+        const c = data.days.flatMap(d => [...d.slots.fm.cards, ...d.slots.em.cards]).find(x => x.id === id);
+        if (t.closest('[data-toggle]')) change({ gor: 'klar', id, klar: !c.done });
+        else if (t.closest('[data-edit]')) { editing = { id }; render(); }
+        else if (t.closest('[data-delete]')) { if (confirm(`Ta bort "${c.title}"?`)) change({ gor: 'ta_bort', id }); }
+        else if (!drag && !t.closest('button')) { editing = { id }; render(); }   // tryck på kortet = ändra
+    });
+
+    document.addEventListener('submit', ev => {
+        ev.preventDefault();
+        const f = ev.target;
+        const body = { titel: f.titel.value.trim(), minuter: Number(f.minuter.value) };
+        if (!body.titel) return;
+        editing = null;
+        if (f.dataset.id) change({ gor: 'andra', id: f.dataset.id, ...body });
+        else change({ gor: 'ny', dag: f.dataset.day, del: f.dataset.slot, ...body });
+    });
+    document.addEventListener('keydown', ev => {
+        if (ev.key === 'Escape' && editing) { editing = null; render(); }
+    });
+
+    // ---------- Dra och släpp: som på iPhone (regler i .claude/skills/apple-design) ----------
+    // Kortet följer musen/fingret exakt där du tog tag i det. Släpper du med fart landar det dit
+    // rörelsen var på väg, och det fjädrar på plats. Vid kanterna gör det ett mjukt motstånd.
+    // På mobilen: håll fingret still en kort stund på kortet, sedan går det att dra.
+    const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
+    const MOVE = 8;       // px musen måste röra sig innan det räknas som drag (annars ett klick)
+    const HOLD = 250;     // ms fingret ska vila på kortet innan det lyfts (annars scrollar sidan)
+    const LIFT = 1.03;    // hur mycket kortet växer när det lyfts
+    let press = null;     // nedtryckt men inte dragit än
+    let drag = null;      // kortet som dras just nu
+
+    // En fjäder med Apples två mått: dämpning (1 = ingen studs, 0.8 = lite studs) och respons (sekunder).
+    // Den börjar där kortet är och med den fart det har, så rörelsen fortsätter utan skarv.
+    function spring(from, to, velocity, damping, response, onFrame) {
+        return new Promise(done => {
+            if (REDUCED.matches) { onFrame(to); done(); return; }
+            const k = (2 * Math.PI / response) ** 2, c = 4 * Math.PI * damping / response;
+            let x = from, v = velocity, last = performance.now();
+            function step(now) {
+                const dt = Math.min((now - last) / 1000, 0.1) / 8;   // åtta små steg per bildruta, stabilt även när den hackar
+                last = now;
+                for (let i = 0; i < 8; i++) { v += (k * (to - x) - c * v) * dt; x += v * dt; }
+                if (Math.abs(to - x) < 0.3 && Math.abs(v) < 6) { onFrame(to); done(); return; }
+                onFrame(x);
+                requestAnimationFrame(step);
+            }
+            requestAnimationFrame(step);
+        });
+    }
+    // Hur långt en rörelse med fart skulle glida (Apples formel; 0.99 = kort glid)
+    const project = v => (v / 1000) * 0.99 / (1 - 0.99);
+    // Mjukt motstånd: ju längre förbi kanten, desto mindre följer kortet med
+    const rubber = (over, size) => (over * size * 0.55) / (size + 0.55 * Math.abs(over));
+
+    function place() {
+        drag.ghost.style.transform = `translate(${drag.px}px, ${drag.py}px) scale(${drag.scale})`;
+    }
+    function bounds() {
+        const s = document.querySelector('.week-scroll').getBoundingClientRect();
+        const w = document.getElementById('week').getBoundingClientRect();
+        return { left: s.left, right: s.right - drag.w, top: w.top - 20, bottom: w.bottom - drag.h + 20 };
+    }
+    function velocity() {
+        const h = drag.hist, now = performance.now();
+        const old = h.find(p => now - p.t < 100) || h[0];
+        const last = h[h.length - 1];
+        const dt = (last.t - old.t) / 1000;
+        if (now - last.t > 80 || dt <= 0) return { x: 0, y: 0 };   // stod still innan släppet
+        return { x: (last.x - old.x) / dt, y: (last.y - old.y) / dt };
+    }
+    function slotAt(x, y) {
+        const el = document.elementFromPoint(x, y);
+        return el && el.closest('.slot');
+    }
+    function cardBefore(slot, y) {   // kortet som det dragna ska hamna före
+        return [...slot.querySelectorAll('.card:not(.dragging)')].find(el => {
+            const r = el.getBoundingClientRect();
+            return y < r.top + r.height / 2;
+        });
+    }
+
+    function startDrag(ev) {
+        const card = press.card, r = card.getBoundingClientRect();
+        clearTimeout(press.timer);
+        const ghost = card.cloneNode(true);
+        ghost.classList.add('ghost');
+        ghost.style.width = r.width + 'px';
+        ghost.style.left = ghost.style.top = '0';
+        document.body.appendChild(ghost);
+        drag = { id: card.dataset.id, card, ghost, pointerId: press.id, w: r.width, h: r.height,
+                 offX: press.x - r.left, offY: press.y - r.top,   // där du tog tag i kortet
+                 px: r.left, py: r.top, scale: 1, x: ev.clientX, y: ev.clientY, hist: [], home: r };
+        press = null;
+        card.classList.add('dragging');
+        document.body.classList.add('drag-on');
+        try { card.setPointerCapture(drag.pointerId); } catch (e) { /* pekaren redan släppt */ }
+        if (navigator.vibrate) navigator.vibrate(8);
+        spring(1, LIFT, 0, 1, 0.3, s => { if (drag) { drag.scale = s; place(); } });
+        moveDrag(ev.clientX, ev.clientY);
+        requestAnimationFrame(autoScroll);
+    }
+
+    function moveDrag(x, y) {
+        drag.x = x; drag.y = y;
+        drag.hist.push({ t: performance.now(), x, y });
+        if (drag.hist.length > 12) drag.hist.shift();
+        const b = bounds();
+        let px = x - drag.offX, py = y - drag.offY;
+        if (px < b.left) px = b.left - rubber(b.left - px, drag.w);
+        if (px > b.right) px = b.right + rubber(px - b.right, drag.w);
+        if (py < b.top) py = b.top - rubber(b.top - py, drag.h);
+        if (py > b.bottom) py = b.bottom + rubber(py - b.bottom, drag.h);
+        drag.px = px; drag.py = py;
+        place();
+        const slot = slotAt(x, y);
+        document.querySelectorAll('.slot.drop').forEach(el => el !== slot && el.classList.remove('drop'));
+        if (slot) slot.classList.add('drop');
+    }
+
+    // Nära kanten rullar veckan (och sidan) med, som när man drar på iPhone
+    function autoScroll() {
+        if (!drag) return;
+        const s = document.querySelector('.week-scroll'), r = s.getBoundingClientRect(), edge = 50;
+        const speed = d => Math.round(Math.max(0, edge - d) / edge * 14);
+        const dx = speed(drag.x - r.left) ? -speed(drag.x - r.left) : speed(r.right - drag.x);
+        const dy = speed(drag.y) ? -speed(drag.y) : speed(innerHeight - drag.y);
+        if (dx) s.scrollLeft += dx;
+        if (dy) scrollBy(0, dy);
+        if (dx || dy) moveDrag(drag.x, drag.y);
+        requestAnimationFrame(autoScroll);
+    }
+
+    async function endDrag(cancelled) {
+        const d = drag;
+        if (!d || d.ending) return;
+        d.ending = true;
+        document.querySelectorAll('.slot.drop').forEach(el => el.classList.remove('drop'));
+        const v = cancelled ? { x: 0, y: 0 } : velocity();
+        // Landa dit rörelsen var på väg, inte bara där pekaren släpptes
+        const b = bounds();
+        const aimX = Math.min(Math.max(d.x + project(v.x), b.left + d.offX), b.right + d.offX);
+        const aimY = Math.min(Math.max(d.y + project(v.y), b.top + d.offY), b.bottom + d.offY);
+        const slot = cancelled ? null : (slotAt(aimX, aimY) || slotAt(d.x, d.y));
+        let to = d.home, move = null;
+        if (slot) {
+            const before = cardBefore(slot, slotAt(aimX, aimY) ? aimY : d.y);
+            const same = slot.contains(d.card) &&
+                (before ? before === d.card.nextElementSibling : !d.card.nextElementSibling?.classList.contains('card'));
+            if (!same) {
+                const sr = slot.getBoundingClientRect();
+                const anchor = before || slot.querySelector('.add, form.edit');
+                to = { left: sr.left + 8, top: anchor ? anchor.getBoundingClientRect().top : sr.bottom - d.h - 8 };
+                move = { gor: 'flytta', id: d.id, dag: slot.dataset.day, del: slot.dataset.slot,
+                         fore: before ? before.dataset.id : null };
+            }
+        }
+        // Studs bara om du släppte med fart
+        const fast = Math.hypot(v.x, v.y) > 300;
+        const damping = fast ? 0.8 : 1, response = 0.35;
+        await Promise.all([
+            spring(d.px, to.left, v.x, damping, response, x => { d.px = x; place(); }),
+            spring(d.py, to.top, v.y, damping, response, y => { d.py = y; place(); }),
+            spring(d.scale, 1, 0, 1, 0.3, s => { d.scale = s; place(); }),
+        ]);
+        if (move) await change(move);
+        d.ghost.remove();
+        d.card.classList.remove('dragging');
+        document.body.classList.remove('drag-on');
+        drag = null;
+    }
+    function cancelPress() { if (press) clearTimeout(press.timer); press = null; }
+
+    document.addEventListener('pointerdown', ev => {
+        if (drag || ev.button !== 0) return;
+        const card = ev.target.closest('.card');
+        if (!card || ev.target.closest('button, input, select, form')) return;
+        press = { card, id: ev.pointerId, x: ev.clientX, y: ev.clientY, touch: ev.pointerType !== 'mouse' };
+        if (press.touch) press.timer = setTimeout(() => press && startDrag({ clientX: press.x, clientY: press.y }), HOLD);
+    });
+    document.addEventListener('pointermove', ev => {
+        if (drag) { if (ev.pointerId === drag.pointerId && !drag.ending) moveDrag(ev.clientX, ev.clientY); return; }
+        if (!press || ev.pointerId !== press.id) return;
+        if (press.touch) { press.lx = ev.clientX; press.ly = ev.clientY; }
+        if (Math.hypot(ev.clientX - press.x, ev.clientY - press.y) < MOVE) return;
+        if (press.touch) cancelPress();     // fingret rörde sig direkt = du scrollar
+        else startDrag(ev);
+    });
+    document.addEventListener('pointerup', ev => {
+        if (drag && ev.pointerId === drag.pointerId) endDrag(false);
+        else cancelPress();
+    });
+    document.addEventListener('pointercancel', () => { cancelPress(); if (drag) endDrag(true); });
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && drag) endDrag(true); });
+    // När ett kort dras på mobilen ska sidan inte scrolla, och långt tryck ska inte öppna en meny
+    document.addEventListener('touchmove', ev => { if (drag) ev.preventDefault(); }, { passive: false });
+    document.addEventListener('contextmenu', ev => { if (press || drag) ev.preventDefault(); });
+
+    load();
+</script>
+</body>
+</html>

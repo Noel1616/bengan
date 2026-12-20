@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<style>html { touch-action: manipulation; }</style><script>document.addEventListener('gesturestart', e => e.preventDefault());</script>   <!-- ingen zoom i mobilappen (nyp eller dubbeltryck) -->
+<title>Kalender</title>
+<style>
+    /* Kalender: idag och sex dagar fram som en lista, som listvyn i Kalender på iPhone.
+       Data från core/kalender.py (schemat från TimeEdit och Apple Kalender), utan AI. */
+    :root {
+        --bg: #FBF8F2; --card: #FFFFFF; --text: #2A2420; --muted: #786C60; --faint: #A89C8E;
+        --cardline: rgba(120,90,60,.12); --accent: #C96442; --accent-soft: #FBEDE6; --late: #B5532F;
+        --serif: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
+        --sans: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+        --shadow: 0 1px 2px rgba(60,40,20,.05), 0 10px 24px -16px rgba(60,40,20,.28);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 var(--sans);
+                 -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+    main { max-width: 720px; margin: 0 auto; padding: 36px 28px 56px; }
+
+    .date { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+    h1 { font-family: var(--serif); font-weight: 600; font-size: 34px; line-height: 1.1; letter-spacing: -0.022em; margin: 8px 0 4px; }
+    .errors { color: var(--late); font-size: 13px; margin-top: 6px; }
+
+    /* En dag: rubriken stannar överst medan man rullar (som på iPhone) */
+    .day { margin-top: 18px; }
+    .day-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: baseline; gap: 8px; padding: 8px 4px 6px;
+                background: color-mix(in srgb, var(--bg) 82%, transparent);
+                -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); }
+    .day-head b { font-size: 20px; font-weight: 700; letter-spacing: -0.015em; }
+    .day-head span { color: var(--muted); font-size: 14px; }
+    .day.today .day-head b { color: var(--accent); }
+    .card { background: var(--card); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+    .none { color: var(--faint); font-size: 14px; padding: 2px 4px 4px; }
+
+    /* En händelse: tiden, en färgad stapel (en färg per kurs) och vad, kurs och plats */
+    .ev { display: grid; grid-template-columns: 50px 4px 1fr; column-gap: 12px; padding: 11px 16px; align-items: stretch; }
+    .ev + .ev { border-top: 1px solid var(--cardline); }
+    .ev .time { text-align: right; font-size: 14px; font-weight: 600; line-height: 1.3; }
+    .ev .time small { display: block; font-weight: 400; color: var(--faint); font-size: 13px; }
+    .ev .bar { border-radius: 2px; background: var(--c, var(--accent)); }
+    .ev .what { min-width: 0; }
+    .ev .title { font-size: 16px; font-weight: 500; line-height: 1.3; }
+    .ev .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+    .ev.forbi { opacity: .45; }
+    .ev.pagar { background: linear-gradient(90deg, var(--accent-soft), transparent 70%); }
+    .ev.pagar .title::after { content: "pågår"; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+                              color: #fff; background: var(--accent); border-radius: 999px; padding: 1px 7px; margin-left: 8px; vertical-align: 2px; }
+    .ev.heldag .time { color: var(--muted); font-weight: 500; font-size: 12px; }
+    /* Ledig lucka: ingen stapel, svagare text, så att den syns men inte tävlar med passen */
+    .ev.ledigt { padding-top: 8px; padding-bottom: 8px; background: color-mix(in srgb, var(--bg) 55%, transparent); }
+    .ev.ledigt .time, .ev.ledigt .title { color: var(--faint); font-weight: 500; }
+    .ev.ledigt .title { font-size: 14px; }
+    .ev.ledigt .bar { background: none; border-left: 2px dotted var(--cardline); border-radius: 0; }
+    .foot { color: var(--faint); font-size: 13px; margin-top: 22px; text-align: center; }
+
+
+    /* Knappen Lägg till och formuläret, som ett kort under flikarna */
+    .bar-row { display: flex; align-items: center; gap: 12px; }
+    .add { margin-left: auto; border: 0; background: var(--accent); color: #fff; font: 600 14px var(--sans);
+           padding: 7px 14px; border-radius: 999px; cursor: pointer; transition: transform .12s; }
+    .add:active, .form .actions button:active { transform: scale(.96); }
+    /* Formuläret (Lägg till / Ändra) och påminnelsens val är ark som glider upp nedifrån, som på iPhone */
+    .sheet-bg { position: fixed; inset: 0; z-index: 69; background: rgba(42,36,32,.28); animation: fade .25s ease-out; }
+    .sheet-bg[hidden] { display: none; }
+    @keyframes fade { from { opacity: 0; } }
+    .form { position: fixed; z-index: 70; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom));
+            width: min(560px, calc(100% - 16px)); max-height: calc(100dvh - 40px); overflow-y: auto;
+            transform: translateX(-50%); background: var(--card); border-radius: 18px; padding: 18px 16px 16px;
+            box-shadow: 0 -2px 30px -8px rgba(60,40,20,.35); display: grid; gap: 10px;
+            animation: up .38s cubic-bezier(.2,.9,.25,1.08); }
+    @keyframes up { from { transform: translate(-50%, 110%); } }
+    .sheet-title { margin: 0 0 2px; font: 600 17px var(--sans); }
+    .form .actions .delete { background: none; color: var(--late); padding-left: 0; margin-right: auto; }
+    .more-days { display: block; margin: 16px auto 0; border: 0; background: rgba(120,90,60,.09); color: var(--text);
+                 font: 600 14px var(--sans); padding: 9px 18px; border-radius: 999px; cursor: pointer; transition: transform .12s; }
+    .more-days:active { transform: scale(.96); }
+    .form label { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); }
+    .form input[type=text], .form input[type=date], .form input[type=time] {
+        font: 16px var(--sans); color: var(--text); background: var(--bg); border: 1px solid var(--cardline);
+        border-radius: 10px; padding: 9px 11px; min-width: 0; width: 100%; }
+    .form[hidden], .form [hidden] { display: none !important; }   /* annars vinner display: grid över hidden */
+    .form select { font: 16px var(--sans); color: var(--text); background: var(--bg); border: 1px solid var(--cardline);
+                   border-radius: 10px; padding: 9px 11px; width: 100%; -webkit-appearance: none; appearance: none; }
+    .form .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .form .check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text); }
+    .form .check input { width: 18px; height: 18px; accent-color: var(--accent); }
+    .form .actions { display: flex; gap: 10px; justify-content: flex-end; align-items: center; }
+    .form .actions span { color: var(--late); font-size: 13px; margin-right: auto; }
+    .form .actions .delete + span { margin-right: 0; }
+    .form .actions button { border: 0; border-radius: 999px; padding: 8px 16px; font: 600 14px var(--sans); cursor: pointer; transition: transform .12s; }
+    .form .actions .cancel { background: rgba(120,90,60,.09); color: var(--text); }
+    .form .actions .save { background: var(--accent); color: #fff; }
+    .form .actions .save:disabled { opacity: .5; }
+    .done-note { color: var(--muted); font-size: 13px; margin-top: 8px; }
+    @media (prefers-reduced-motion: reduce) { .form, .sheet-bg { animation: none; } }
+
+    /* Bengans händelser går att dra till en annan dag (på mobilen: håll fingret still först) */
+    .ev.flyttbar { cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    .ev.flyttbar.lyft { opacity: .3; }
+    .ev .bell { width: 13px; height: 13px; margin-left: 6px; vertical-align: -1px; fill: none; stroke: var(--muted);
+                stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    /* Lyft-kopian: lyfts med en fjäder (scale), följer fingret (transform) och glider sedan in på sin nya plats */
+    .ghost { position: fixed; z-index: 50; pointer-events: none; background: var(--card); border-radius: 14px;
+             box-shadow: 0 2px 6px rgba(60,40,20,.12); scale: 1; will-change: transform;
+             transition: scale .28s cubic-bezier(.2,.9,.3,1.4), box-shadow .28s ease-out; }
+    .ghost.up { scale: 1.04; box-shadow: 0 18px 40px -12px rgba(60,40,20,.45), 0 2px 6px rgba(60,40,20,.12); }
+    .ghost.landing { transition: transform .38s cubic-bezier(.2,.9,.25,1.08), scale .38s cubic-bezier(.2,.9,.25,1.08),
+                                 box-shadow .38s ease-out; scale: 1; box-shadow: 0 1px 2px rgba(60,40,20,.08); }
+    .ev.landed { animation: landed .5s ease-out; }
+    @keyframes landed { from { background: var(--accent-soft); } }
+    .day.drop .card, .day.drop .none { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 14px; }
+    .day.drop .day-head b { color: var(--accent); }
+    .toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 60;
+             transform: translate(-50%, 20px); opacity: 0; pointer-events: none; max-width: calc(100% - 32px);
+             background: rgba(42,36,32,.92); color: #fff; font-size: 14px; padding: 9px 16px; border-radius: 999px;
+             transition: opacity .2s, transform .3s cubic-bezier(.2,.9,.3,1.2); }
+    .toast.on { opacity: 1; transform: translate(-50%, 0); }
+    @media (prefers-reduced-motion: reduce) { .toast { transition: opacity .2s; } .ghost, .ghost.landing { transition: none; } }
+
+    .section-title { font-family: var(--serif); font-weight: 600; font-size: 22px; letter-spacing: -0.015em; margin: 34px 4px 0; }
+
+    @media (max-width: 760px) {
+        html, body { background: #F2EDE5; }
+        main { padding: 34px 16px 40px; }   /* luft överst: iPhone suddar ut det närmast statusfältet */
+        .day-head { background: color-mix(in srgb, #F2EDE5 82%, transparent); margin: 0 -16px; padding: 8px 20px 6px; }
+        .card { box-shadow: 0 1px 2px rgba(60,40,20,.05); }
+        .ev { min-height: 56px; }
+    }
+    @media (prefers-reduced-transparency: reduce) { .day-head { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+    @media (prefers-contrast: more) { :root { --muted: #4F453C; --faint: #6E6358; } .card { box-shadow: 0 0 0 1px #6E6358; } }
+</style>
+</head>
+<body>
+<main>
+    <div class="date" id="date"></div>
+    <h1>Kalender</h1>
+    <div class="bar-row">
+        <button class="add" id="add" aria-expanded="false">+ Lägg till</button>
+    </div>
+    <div class="sheet-bg" id="sheet-bg" hidden></div>
+    <!-- Ny eller ändrad händelse: alltid i kalendern Bengan (core/kalender.parse_new, apple_cal.create_event/update_event) -->
+    <form class="form" id="form" hidden autocomplete="off">
+        <h3 class="sheet-title" id="form-title">Ny händelse</h3>
+        <label>Vad<input type="text" name="titel" maxlength="120" placeholder="t.ex. Tandläkare, Fest hos Anna, Resa till Göteborg" required></label>
+        <label class="check"><input type="checkbox" name="heldag"> Heldag</label>
+        <div class="two">
+            <label>Datum<input type="date" name="datum" required></label>
+            <label class="only-day" hidden>Till och med<input type="date" name="slutdatum"></label>
+            <label class="only-time">Från<input type="time" name="start" value="12:00"></label>
+        </div>
+        <div class="two only-time">
+            <label>Till (valfritt)<input type="time" name="slut"></label>
+            <label>Plats (valfritt)<input type="text" name="plats" maxlength="120"></label>
+        </div>
+        <label class="only-day" hidden>Plats (valfritt)<input type="text" name="plats2" maxlength="120"></label>
+        <!-- Påminn mig: notisen skickas av Kalender på iPhone (core/kalender.ALARMS) -->
+        <label class="only-time">Påminn mig<select name="paminn">
+            <option value="">Ingen påminnelse</option><option value="0">När det börjar</option>
+            <option value="15">15 min före</option><option value="60">1 timme före</option><option value="1440">1 dag före</option>
+        </select></label>
+        <label class="only-day" hidden>Påminn mig<select name="paminn2">
+            <option value="">Ingen påminnelse</option><option value="dag9">Samma dag kl. 9</option><option value="kvall18">Dagen före kl. 18</option>
+        </select></label>
+        <div class="actions"><button type="button" class="delete" id="delete" hidden>Ta bort</button><span id="form-error"></span>
+            <button type="button" class="cancel" id="cancel">Avbryt</button>
+            <button type="submit" class="save" id="save">Lägg till</button>
+        </div>
+    </form>
+    <div class="done-note" id="done-note" hidden></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <div class="errors" id="errors"></div>
+    <div id="days"></div>
+    <div id="later"></div>
+    <p class="foot" id="foot"></p>
+</main>
+
+<script>
+    const JARVIS_TOKEN = '__JARVIS_TOKEN__';
+    // En färg per kurs (samma kurs får alltid samma färg); Apple Kalender är grön
+    const COLORS = ['#C96442', '#5B7FA6', '#B08A3E', '#8A6AA8', '#4F8C8A', '#B5607A'];
+    const CALENDAR_COLOR = '#4F7255';
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    let colorOf = {};
+    const color = code => colorOf[code] || COLORS[0];
+    let loadedOnce = false;
+
+    // Bara Livet här; hela schemat med grupprum och lediga luckor finns i Studiecoach
+    const tab = 'livet';
+
+    const row = e => e.ledigt ? `
+        <div class="ev ledigt">
+            <div class="time">${esc(e.start)}<small>${esc(e.slut)}</small></div>
+            <div class="bar"></div>
+            <div class="what"><div class="title">Ledigt · ${esc(e.langd)}</div></div>
+        </div>` : `
+        <div class="ev ${e.forbi ? 'forbi' : ''} ${e.pagar ? 'pagar' : ''} ${e.heldag ? 'heldag' : ''} ${e.kalla} ${e.flyttbar ? 'flyttbar' : ''}"
+             ${e.flyttbar ? `data-id="${esc(e.id)}" title="Tryck för att ändra, dra till en annan dag"` : ''}
+             data-start="${esc(e.heldag ? '' : e.start)}"
+             style="--c:${e.kalla === 'kalender' ? CALENDAR_COLOR : color(e.kod || e.kurs)}">
+            <div class="time">${e.heldag ? 'heldag' : esc(e.start) + (e.slut ? `<small>${esc(e.slut)}</small>` : '')}</div>
+            <div class="bar"></div>
+            <div class="what">
+                <div class="title">${esc(e.titel)}${e.larm ? BELL : ''}</div>
+                <div class="sub">${esc([e.kurs, e.plats].filter(Boolean).join(' · '))}</div>
+            </div>
+        </div>`;
+
+    const BELL = '<svg class="bell" viewBox="0 0 24 24" aria-label="med påminnelse"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/></svg>';
+
+    const day = (d, i) => `
+        <section class="day ${i === 0 ? 'today' : ''}" data-date="${esc(d.datum)}">
+            <div class="day-head"><b>${esc(d.namn)}</b><span>${esc(i < 2 ? d.datumtext : d.datumtext.replace(/^\S+ /, ''))}</span></div>
+            ${d.handelser.length ? `<div class="card">${d.handelser.map(row).join('')}</div>` : '<div class="none">Inget inplanerat</div>'}
+        </section>`;
+
+    // Två veckor visas dag för dag; "Visa två veckor till" visar fler (upp till tre månader).
+    // Dagarna efter det som visas och som har något listas under "Längre fram".
+    const STEP = 14;
+    let shownDays = STEP, last = null, byId = {};
+    function render(data) {
+        last = data;
+        const view = data[tab];
+        // Kurserna i bokstavsordning får varsin färg, så att två kurser inte delar färg
+        const codes = [...new Set(data.skolan.dagar.flatMap(d => d.handelser).filter(e => e.kalla === 'schema').map(e => e.kod || e.kurs))].sort();
+        colorOf = Object.fromEntries(codes.map((c, i) => [c, COLORS[i % COLORS.length]]));
+        byId = {};
+        view.dagar.forEach(d => d.handelser.forEach(e => { if (e.flyttbar) byId[e.id] = e.andra; }));
+        document.getElementById('date').textContent = view.dagar[0].datumtext;
+        document.getElementById('errors').textContent = (data.fel.length ? 'Kunde inte läsa ' + data.fel.join(' och ') + '. ' : '') + (data.tips || '');
+        const shown = view.dagar.slice(0, shownDays);
+        const later = view.dagar.slice(shownDays).filter(d => d.handelser.length);
+        document.getElementById('days').innerHTML = shown.map(day).join('') +
+            (shownDays < view.dagar.length ? '<button class="more-days" id="more-days">Visa två veckor till</button>' : '');
+        document.getElementById('later').innerHTML =
+            later.length ? '<h2 class="section-title">Längre fram</h2>' + later.map(d => day(d, 2)).join('') : '';
+        document.getElementById('foot').textContent = 'Mina kalendrar, tre månader fram. Tryck på något du lagt in via Bengan för att ändra eller ta bort det, eller dra det till en annan dag. Hela schemat finns i Studiecoach.';
+    }
+    document.addEventListener('click', ev => {
+        if (ev.target.id !== 'more-days' || !last) return;
+        flip(() => { shownDays += STEP; render(last); });
+    });
+
+    // --- Lägg till: formuläret ---
+    const form = document.getElementById('form');
+    const addBtn = document.getElementById('add');
+    const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    let editing = null;          // id för händelsen som ändras, null = ny händelse
+    const sheetBg = document.getElementById('sheet-bg');
+    function showForm(open, item = null, id = null) {
+        form.hidden = !open;
+        sheetBg.hidden = !open;
+        addBtn.setAttribute('aria-expanded', open);
+        document.getElementById('form-error').textContent = '';
+        if (!open) { editing = null; return; }
+        form.reset();
+        editing = id;
+        document.getElementById('form-title').textContent = id ? 'Ändra händelse' : 'Ny händelse';
+        document.getElementById('save').textContent = id ? 'Spara' : 'Lägg till';
+        document.getElementById('delete').hidden = !id;
+        // "Behåll" finns bara när händelsen har en påminnelse som inte finns bland valen (t.ex. lagd på iPhone)
+        form.querySelectorAll('option[value="behall"]').forEach(o => o.remove());
+        if (item) {
+            form.titel.value = item.titel;
+            form.heldag.checked = item.heldag;
+            form.datum.value = item.datum;
+            form.start.value = item.start;
+            form.slut.value = item.heldag ? '' : item.slut;
+            form.slutdatum.value = item.heldag ? item.slutdatum : '';
+            form.plats.value = form.plats2.value = item.plats;
+            const sel = item.heldag ? form.paminn2 : form.paminn;
+            if (item.paminn === 'behall') sel.insertAdjacentHTML('afterbegin', '<option value="behall">Behåll nuvarande</option>');
+            sel.value = item.paminn;
+        } else {
+            form.datum.value = isoDay(new Date());
+        }
+        allDay();
+        document.getElementById('done-note').hidden = true;
+        if (!item) form.titel.focus();
+    }
+    sheetBg.addEventListener('click', () => showForm(false));
+    document.getElementById('delete').addEventListener('click', async () => {
+        const title = form.titel.value || 'händelsen';
+        if (!editing || !confirm(`Ta bort ”${title}” från kalendern? Det går inte att ångra.`)) return;
+        await send('/api/kalender/ta_bort', { id: editing }, `”${title}” är borttagen.`, () => showForm(false));
+    });
+    // Skicka en ändring och rita om sidan utan hopp; fel visas i rutan längst ner
+    async function send(path, body, done, before) {
+        try {
+            const res = await fetch(path, { method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Jarvis-Token': JARVIS_TOKEN }, body: JSON.stringify(body) });
+            const data = await res.json().catch(() => ({ fel: 'Datorn svarade inte.' }));
+            if (!res.ok) throw new Error(data.fel || 'Det gick inte.');
+            before?.();
+            flip(() => render(data));
+            say(done);
+            return true;
+        } catch (e) {
+            say(navigator.onLine ? e.message : 'Ingen kontakt med datorn.', 5000);
+            load();
+            return false;
+        }
+    }
+
+    // Tryck: en händelse från Bengan öppnas för att ändras.
+    // Ett drag räknas inte som ett tryck (justDragged sätts när ett drag slutar).
+    let justDragged = 0;
+    document.addEventListener('click', ev => {
+        if (Date.now() - justDragged < 400) return;
+        const evEl = ev.target.closest('.ev.flyttbar');
+        if (evEl && byId[evEl.dataset.id]) showForm(true, byId[evEl.dataset.id], evEl.dataset.id);
+    });
+
+    function allDay() {
+        const on = form.heldag.checked;
+        form.querySelectorAll('.only-day').forEach(el => el.hidden = !on);
+        form.querySelectorAll('.only-time').forEach(el => el.hidden = on);
+    }
+    addBtn.addEventListener('click', () => showForm(form.hidden));
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape') showForm(false); });
+    document.getElementById('cancel').addEventListener('click', () => showForm(false));
+    form.heldag.addEventListener('change', allDay);
+    form.addEventListener('submit', async ev => {
+        ev.preventDefault();
+        const save = document.getElementById('save');
+        const heldag = form.heldag.checked;
+        const body = { titel: form.titel.value, datum: form.datum.value, heldag,
+                       start: form.start.value, slut: form.slut.value, slutdatum: form.slutdatum.value,
+                       plats: heldag ? form.plats2.value : form.plats.value,
+                       paminn: heldag ? form.paminn2.value : form.paminn.value };
+        if (editing) body.id = editing;
+        save.disabled = true;
+        try {
+            const res = await fetch(editing ? '/api/kalender/andra' : '/api/kalender/ny', { method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Jarvis-Token': JARVIS_TOKEN }, body: JSON.stringify(body) });
+            const data = await res.json().catch(() => ({ fel: 'Datorn svarade inte.' }));
+            if (!res.ok) throw new Error(data.fel || 'Det gick inte.');
+            const changed = !!editing;
+            showForm(false);
+            flip(() => render(data));
+            say(changed ? `”${body.titel}” är sparad.` : `”${body.titel}” ligger nu i kalendern Bengan.`);
+        } catch (e) {
+            document.getElementById('form-error').textContent = navigator.onLine ? e.message : 'Ingen kontakt med datorn.';
+        } finally {
+            save.disabled = false;
+        }
+    });
+
+
+    // --- Dra en händelse till en annan dag (bara kalendern Bengan, se apple_cal.move_event) ---
+    // Musen: dra direkt. Fingret: håll still en kort stund först, annars är det vanlig skrollning.
+    // Lyft-kopian flyttas med transform (mjukt), och dagen under fingret räknas högst en gång per bildruta.
+    // Vid släpp räknas dagen om från där fingret/musen släpptes, så att släppet inte beror på senaste flytten.
+    let drag = null, press = null;
+    const toast = document.getElementById('toast');
+    function say(text, ms = 2600) {
+        toast.textContent = text;
+        toast.classList.add('on');
+        clearTimeout(say.t);
+        if (ms) say.t = setTimeout(() => toast.classList.remove('on'), ms);
+    }
+    function dayAt(x, y) {
+        const d = document.elementFromPoint(x, y)?.closest('.day[data-date]');
+        return d && d.dataset.date !== drag.from ? d : null;
+    }
+    function startDrag(el, x, y) {
+        const box = el.getBoundingClientRect();
+        const ghost = el.cloneNode(true);
+        ghost.classList.add('ghost');
+        ghost.removeAttribute('data-id');
+        Object.assign(ghost.style, { left: box.left + 'px', top: box.top + 'px', width: box.width + 'px' });
+        document.body.appendChild(ghost);
+        requestAnimationFrame(() => ghost.classList.add('up'));
+        el.classList.add('lyft');
+        drag = { el, ghost, x0: x, y0: y, x, y, from: el.closest('.day').dataset.date, over: null, frame: 0 };
+        if (navigator.vibrate) navigator.vibrate(10);
+    }
+    function moveDrag(x, y) {
+        drag.x = x; drag.y = y;
+        if (drag.frame) return;
+        drag.frame = requestAnimationFrame(() => {
+            if (!drag) return;
+            drag.frame = 0;
+            drag.ghost.style.transform = `translate3d(${drag.x - drag.x0}px, ${drag.y - drag.y0}px, 0)`;
+            const over = dayAt(drag.x, drag.y);
+            if (over !== drag.over) {
+                drag.over?.classList.remove('drop');
+                drag.over = over;
+                over?.classList.add('drop');
+            }
+            // Nära kanten: skrolla så att man når dagar längre ner eller upp
+            if (drag.y > innerHeight - 70) scrollBy(0, 14); else if (drag.y < 70) scrollBy(0, -14);
+        });
+    }
+    // Var en rad ska ligga i en dag: heldag först, sedan efter klockslag (data-start "6.00")
+    const minutes = el => { const t = el.dataset.start; if (!t) return -1; const [h, m] = t.split('.').map(Number); return h * 60 + m; };
+    function placeIn(dayEl, el) {
+        let card = dayEl.querySelector('.card');
+        if (!card) {
+            dayEl.querySelector('.none')?.remove();
+            card = document.createElement('div');
+            card.className = 'card';
+            dayEl.appendChild(card);
+        }
+        const from = el.parentElement;
+        const next = [...card.querySelectorAll(':scope > .ev')].find(r => minutes(r) > minutes(el));
+        card.insertBefore(el, next || null);
+        if (from && !from.querySelector('.ev')) from.outerHTML = '<div class="none">Inget inplanerat</div>';
+    }
+    // Kopian glider från där den släpptes till radens plats; löses när den har landat
+    function glide(ghost, to) {
+        return new Promise(done => {
+            const from = ghost.getBoundingClientRect();
+            if (matchMedia('(prefers-reduced-motion: reduce)').matches) { done(); return; }
+            const now = new DOMMatrix(getComputedStyle(ghost).transform);
+            ghost.classList.add('landing');
+            ghost.style.transform = `translate3d(${now.m41 + to.left - from.left}px, ${now.m42 + to.top - from.top}px, 0)`;
+            const finish = () => { clearTimeout(t); done(); };
+            const t = setTimeout(finish, 450);
+            ghost.addEventListener('transitionend', e => { if (e.propertyName === 'transform') finish(); }, { once: true });
+        });
+    }
+    // Ändra sidan utan hopp (FLIP): dagarna (via datum, så det fungerar även när allt ritas om) och raderna
+    // mäts före och efter ändringen, och glider sedan från sin gamla plats till den nya i stället för att hoppa.
+    const SPRING = 'transform .38s cubic-bezier(.2,.9,.25,1.08)';
+    function flip(change, skip) {
+        const days = new Map([...document.querySelectorAll('.day[data-date]')].map(d => [d.dataset.date, d.getBoundingClientRect().top]));
+        const rows = new Map([...document.querySelectorAll('.day .ev')].map(r => [r, r.getBoundingClientRect().top - r.closest('.day').getBoundingClientRect().top]));
+        change();
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const moved = [];
+        document.querySelectorAll('.day[data-date]').forEach(d => {
+            const before = days.get(d.dataset.date);
+            const dy = before == null ? 0 : before - d.getBoundingClientRect().top;
+            if (Math.abs(dy) > 0.5) moved.push([d, dy]);
+        });
+        rows.forEach((before, r) => {
+            if (r === skip || !r.isConnected) return;
+            const dy = before - (r.getBoundingClientRect().top - r.closest('.day').getBoundingClientRect().top);
+            if (Math.abs(dy) > 0.5) moved.push([r, dy]);
+        });
+        moved.forEach(([el, dy]) => { el.style.transition = 'none'; el.style.transform = `translateY(${dy}px)`; });
+        requestAnimationFrame(() => requestAnimationFrame(() => moved.forEach(([el]) => {
+            el.style.transition = SPRING;
+            el.style.transform = '';
+            el.addEventListener('transitionend', () => { el.style.transition = ''; }, { once: true });
+        })));
+    }
+    async function endDrag(x, y) {
+        justDragged = Date.now();
+        const { el, ghost } = drag;
+        cancelAnimationFrame(drag.frame);
+        drag.over?.classList.remove('drop');
+        const target = (x != null ? dayAt(x, y) : null) || drag.over;
+        drag = null;
+        if (!target) {                                  // samma dag eller utanför: glid tillbaka
+            await glide(ghost, el.getBoundingClientRect());
+            ghost.remove();
+            el.classList.remove('lyft');
+            return;
+        }
+        // Direkt: raden flyttas till nya dagen och kopian glider dit, medan datorn sparar i bakgrunden
+        const head = target.querySelector('.day-head');
+        const where = `${head.querySelector('b').textContent} ${head.querySelector('span').textContent}`;
+        let to;
+        flip(() => { placeIn(target, el); to = el.getBoundingClientRect(); }, el);   // slutplatsen, mätt före glidningen
+        const saved = fetch('/api/kalender/flytta', { method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Jarvis-Token': JARVIS_TOKEN },
+            body: JSON.stringify({ id: el.dataset.id, datum: target.dataset.date }) })
+            .then(async res => {
+                const data = await res.json().catch(() => ({ fel: res.status === 403 ? 'Mobilen får inte flytta (servern behöver startas om).' : 'Datorn svarade inte.' }));
+                if (!res.ok) throw new Error(data.fel || 'Det gick inte.');
+                return data;
+            });
+        await glide(ghost, to);
+        ghost.remove();
+        el.classList.remove('lyft');
+        el.classList.add('landed');
+        try {
+            const data = await saved;
+            say(`Flyttad till ${where}.`);
+            setTimeout(() => { if (!drag) flip(() => render(data)); }, 600);   // datorns version, utan hopp
+        } catch (e) {
+            say(navigator.onLine ? e.message : 'Ingen kontakt med datorn.', 5000);
+            load();          // tillbaka till det som faktiskt gäller (t.ex. en borttagen händelse försvinner)
+        }
+    }
+    function cancelPress() { if (press) { clearTimeout(press.timer); press = null; } }
+
+    document.addEventListener('pointerdown', ev => {
+        const el = ev.target.closest('.ev.flyttbar');
+        if (!el || ev.button > 0 || drag) return;
+        press = { el, x: ev.clientX, y: ev.clientY, touch: ev.pointerType !== 'mouse' };
+        if (press.touch) press.timer = setTimeout(() => { if (press) { startDrag(el, press.x, press.y); press = null; } }, 300);
+    });
+    document.addEventListener('pointermove', ev => {
+        if (drag) { if (ev.pointerType === 'mouse') moveDrag(ev.clientX, ev.clientY); return; }
+        if (!press) return;
+        const far = Math.hypot(ev.clientX - press.x, ev.clientY - press.y) > 6;
+        if (far && press.touch) cancelPress();                     // fingret skrollar
+        else if (far) { const p = press; press = null; startDrag(p.el, p.x, p.y); moveDrag(ev.clientX, ev.clientY); }
+    });
+    document.addEventListener('pointerup', ev => {
+        cancelPress();
+        if (drag && ev.pointerType === 'mouse') endDrag(ev.clientX, ev.clientY);
+    });
+    // iPhone avbryter ofta pekaren (pointercancel) när fingret börjar röra sig; därför sköts fingret med touch-händelser
+    document.addEventListener('pointercancel', cancelPress);
+    document.addEventListener('touchmove', ev => {
+        if (!drag) return;
+        ev.preventDefault();                                        // medan något dras ska sidan inte skrolla
+        moveDrag(ev.touches[0].clientX, ev.touches[0].clientY);
+    }, { passive: false });
+    document.addEventListener('touchend', ev => {
+        cancelPress();
+        if (!drag) return;
+        ev.preventDefault();
+        const t = ev.changedTouches[0];
+        endDrag(t ? t.clientX : null, t ? t.clientY : null);
+    }, { passive: false });
+    document.addEventListener('touchcancel', () => { cancelPress(); if (drag) endDrag(drag.x, drag.y); });
+    document.addEventListener('contextmenu', ev => { if (ev.target.closest('.ev.flyttbar')) ev.preventDefault(); });
+
+    async function load() {
+        try {
+            const res = await fetch('/api/kalender', { headers: { 'X-Jarvis-Token': JARVIS_TOKEN } });
+            if (!res.ok) throw new Error(await res.text());
+            render(await res.json());
+        } catch (e) {
+            document.getElementById('errors').textContent = 'Kunde inte läsa kalendern.';
+        }
+        // Apple Kalender läses i bakgrunden första gången: fråga igen strax efter
+        if (!loadedOnce) { loadedOnce = true; setTimeout(load, 4000); }
+    }
+
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+    setInterval(() => { if (!document.hidden) load(); }, 5 * 60 * 1000);
+    load();
+</script>
+</body>
+</html>

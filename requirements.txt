@@ -1,0 +1,33 @@
+# Paketen Bengan behöver på både Macen och servern (Linux).
+# Installera: ./venv/bin/pip install -r requirements.txt
+# På Macen: requirements-mac.txt i stället (den tar med den här filen).
+# Versionerna är låsta, så att servern får exakt samma som Macen.
+# Provat med Python 3.13 (Debian 13) och 3.14 (Macen).
+
+# AI (Gemini)
+google-genai==2.29.0
+
+# Appen och inställningarna
+python-dotenv==1.2.4
+mcp==2.3.0
+
+# Kalendern utan macOS (CalDAV och ICS-länkar)
+caldav==3.7.0
+icalendar==7.3.2
+recurring-ical-events==3.8.2
+
+# Webbanrop (TimeEdit, Tradera, maten, banken)
+requests==2.34.2
+certifi==2026.7.22
+
+# Banken: inloggning med JWT och krypterade köp
+PyJWT==2.15.1
+cryptography==50.0.2
+
+# Pushnotiser till mobilen
+pywebpush==2.5.0
+py-vapid==1.9.6
+
+# Hemköp: inloggningen i webbläsaren (efter installationen:
+# ./venv/bin/playwright install chromium)
+playwright==1.65.2

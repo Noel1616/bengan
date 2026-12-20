@@ -1,0 +1,51 @@
+#!/bin/bash
+# jarvis – öppnar Jarvis-appen. Startar servern i bakgrunden om den inte redan kör
+# (eller, när tunneln till servern är påslagen, öppnar bara appen).
+#
+#   ./jarvis          öppna appen
+#   ./jarvis stop     stoppa servern (om den inte körs via autostart)
+#   ./jarvis hemkop logga-in | logga-ut                   kvittona från Hemköp (skills/food/hemkop.py)
+#   ./jarvis tradera koppla | status | kolla              Tradera (skills/tradera/)
+
+cd "$(dirname "$0")"
+URL="http://localhost:8080"
+
+if [ "$1" = "hemkop" ]; then
+    shift
+    exec ./venv/bin/python -m skills.food.hemkop "$@"
+fi
+
+if [ "$1" = "tradera" ]; then
+    shift
+    if [ "$1" = "kolla" ]; then
+        exec ./venv/bin/python -m skills.tradera.salja kolla
+    fi
+    exec ./venv/bin/python -m skills.tradera.koppla "$@"
+fi
+
+if [ "$1" = "stop" ]; then
+    pkill -f "main.py --server" && echo "Bengan stoppad." || echo "Bengan körde inte."
+    exit 0
+fi
+
+# Efter flytten (steg 5) körs Bengan på servern och nås genom tunneln
+# (scripts/tunnel.sh). Då startas ingen egen Bengan här.
+if [ -f "$HOME/Library/LaunchAgents/se.bengan.jarvis.tunnel.plist" ]; then
+    if ! curl -s -o /dev/null "$URL"; then
+        echo "Tunneln till servern svarar inte. Kolla: scripts/tunnel.sh status"
+        exit 1
+    fi
+    open "$URL"
+    exit 0
+fi
+
+if ! curl -s -o /dev/null "$URL"; then
+    echo "Startar Bengan..."
+    nohup ./venv/bin/python main.py --server >> data/server.log 2>&1 &
+    for _ in $(seq 1 30); do
+        curl -s -o /dev/null "$URL" && break
+        sleep 0.5
+    done
+fi
+
+open "$URL"

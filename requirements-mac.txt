@@ -1,0 +1,17 @@
+# Allt i requirements.txt, plus det som bara används på Macen.
+# Installera: ./venv/bin/pip install -r requirements-mac.txt
+-r requirements.txt
+
+# Nyckelringen (på Linux ligger nycklarna i en fil, se core/nycklar.py)
+keyring==25.7.0
+
+# Apple Kalender via EventKit (på Linux används CalDAV)
+pyobjc-framework-EventKit==12.2.2
+
+# Röst i terminalen: push-to-talk, mikrofon och uppläsning
+pynput==1.8.2
+sounddevice==0.5.6
+numpy==2.5.4
+scipy==1.18.1
+edge-tts==7.2.8
+pygame==2.6.1

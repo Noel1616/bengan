@@ -1,0 +1,53 @@
+# Privata uppgifter och nycklar
+.env
+data/bank/
+data/*.db
+data/*.sqlite
+data/dashboard.html
+data/category_suggestions.json
+data/jarvis_log.jsonl
+data/server.log
+memory/profile.json
+memory/backup/
+
+# Temporära ljudfiler
+*.wav
+*.mp3
+input.wav
+jarvis_reply.mp3
+iris_reply.mp3
+
+# Python-miljö
+venv/
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store
+data/timeedit.ics
+data/morgonplan.log
+data/kurser-kopia/
+data/mat.json
+data/dryck_mottagna.json
+data/traning.json
+data/somn.json
+data/vikt.json
+
+# Egen bakgrund till startsidan (den ritade bakgrund.svg ligger i git)
+interfaces/bakgrund.jpg
+interfaces/bakgrund.jpeg
+interfaces/bakgrund.png
+interfaces/bakgrund.webp
+data/plan.json
+data/mobiler.json
+data/push.json
+data/tradera/
+data/tradera.json
+data/tradera.log
+data/mejl/
+
+# Det genvägarna skickar direkt (mat, bilder), se skills/food/inbox.py
+data/inkorg/
+data/hemkop/
+data/kyl.json
+data/kyl.tmp

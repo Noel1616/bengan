@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>html { touch-action: manipulation; }</style><script>document.addEventListener('gesturestart', e => e.preventDefault());</script>   <!-- ingen zoom i mobilappen (nyp eller dubbeltryck) -->
+<title>Studier</title>
+<style>
+    /* Lugn, tryckt känsla: en serif för rubrikerna, tunna linjer, en enda varningsfärg. */
+    :root {
+        --bg: #FBF8F2;
+        --text: #2A2420;
+        --muted: #786C60;
+        --faint: #A89C8E;
+        --line: #E4DCCF;
+        --done: #2A2420;
+        --late: #B5532F;
+        --serif: ui-serif, "New York", "Iowan Old Style", "Charter", "Georgia", serif;
+        --sans: -apple-system, BlinkMacSystemFont, system-ui, "Helvetica Neue", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans);
+                 font-size: 15px; -webkit-font-smoothing: antialiased; }
+    main { max-width: 860px; margin: 0 auto; padding: 44px 32px 64px; }
+    button { font: inherit; color: inherit; }
+
+    .date { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+    h1 { font-family: var(--serif); font-weight: 400; font-size: 32px; line-height: 1.2;
+         margin: 10px 0 0; letter-spacing: -0.01em; }
+    h2 { font-family: var(--serif); font-weight: 400; font-size: 24px; margin: 0; }
+
+    /* --- Veckan --- */
+    .week-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;
+                 margin: 48px 0 8px; }
+    .week-head .span { color: var(--muted); }
+    .week-head .nav { margin-left: auto; display: flex; gap: 2px; }
+    .nav button { background: none; border: 1px solid transparent; border-radius: 4px;
+                  color: var(--muted); padding: 3px 9px; cursor: pointer; font-size: 13px; }
+    .nav button:hover { border-color: var(--line); color: var(--text); }
+    .nav button.on { color: var(--text); border-color: var(--line); }
+    .tabs { display: flex; gap: 22px; margin: 36px 0 0; border-bottom: 1px solid var(--line); }
+    .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 0 0 8px;
+                   margin-bottom: -1px; color: var(--muted); cursor: pointer; font-size: 13.5px; }
+    .tabs button:hover { color: var(--text); }
+    .tabs button.on { color: var(--text); border-bottom-color: var(--text); }
+    .tabs .count { color: var(--faint); margin-left: 6px; }
+    .tabs + .week-head { margin-top: 22px; }
+    .progress { font-size: 13px; color: var(--muted); margin: 0 0 24px; }
+    .bar { height: 2px; background: var(--line); margin-top: 8px; }
+    .bar i { display: block; height: 2px; background: var(--done); }
+
+    .catchup { border: 1px solid #E8C3B2; border-radius: 6px; padding: 16px 20px 10px;
+               margin: 0 0 30px; }
+    .catchup .title { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase;
+                      color: var(--late); margin-bottom: 8px; }
+
+    .day { display: grid; grid-template-columns: 96px 1fr; gap: 16px;
+           border-top: 1px solid var(--line); padding: 16px 0; }
+    .day:last-child { border-bottom: 1px solid var(--line); }
+    .day .when { color: var(--muted); font-size: 13.5px; padding-top: 3px; }
+    .day .when b { display: block; font-weight: 500; color: var(--text); text-transform: capitalize; }
+    .day.today .when b::after { content: "idag"; font-weight: 400; font-size: 11px; letter-spacing: .08em;
+                                text-transform: uppercase; color: var(--bg); background: var(--done);
+                                border-radius: 2px; padding: 1px 5px; margin-left: 8px; vertical-align: 1px; }
+    .day.past .when { opacity: .55; }
+    .day .free { color: var(--faint); font-size: 13.5px; padding-top: 3px; }
+
+    .task { display: grid; grid-template-columns: 18px 1fr auto; gap: 12px; align-items: start;
+            padding: 6px 0; cursor: pointer; }
+    .box { width: 16px; height: 16px; margin-top: 2px; border: 1px solid var(--muted); border-radius: 3px;
+           background: none; padding: 0; cursor: pointer; position: relative; }
+    .task:hover .box { border-color: var(--text); }
+    .task.done .box { background: var(--done); border-color: var(--done); }
+    .task.done .box::after { content: ""; position: absolute; left: 5px; top: 1px; width: 4px; height: 9px;
+                             border: solid var(--bg); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+    .task .what { line-height: 1.45; }
+    .task.done .what { color: var(--faint); text-decoration: line-through; text-decoration-color: var(--faint); }
+    .task.late:not(.done) .box { border-color: var(--late); }
+    .task.late:not(.done) .what { color: var(--late); }
+    .task .crs { color: var(--muted); font-size: 13px; white-space: nowrap; padding-top: 1px; }
+    .tag { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+           margin-left: 8px; }
+    .tag.deadline { color: var(--text); }
+
+    .plan-link { margin: 32px 0 28px; color: var(--muted); }
+    .plan-link button { background: none; border: 1px solid var(--text); border-radius: 4px; padding: 2px 10px;
+                        cursor: pointer; color: var(--text); margin: 0 2px; }
+    .plan-link button:hover { background: var(--text); color: var(--bg); }
+    .extra { margin-top: 36px; }
+    .extra summary { cursor: pointer; color: var(--muted); font-size: 13.5px; padding: 6px 0; }
+    .extra summary .count { color: var(--faint); margin-left: 6px; }
+    .extra .task { padding-left: 4px; }
+
+    /* --- Flikarna Kurser och Schemat (segmentkontroll som på iPhone) --- */
+    .seg { display: inline-flex; background: rgba(120,90,60,.09); border-radius: 10px; padding: 2px; margin: 18px 0 0; }
+    .seg button { border: 0; background: none; font-weight: 600; font-size: 14px; color: var(--muted); padding: 6px 20px;
+                  border-radius: 8px; cursor: pointer; transition: transform .12s; }
+    .seg button:active { transform: scale(.96); }
+    .seg button[aria-selected="true"] { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(60,40,20,.14); }
+    [hidden] { display: none !important; }
+
+    /* --- Schemat: som sidan Kalender, ett kort per dag (data från /api/kalender, delen "skolan") --- */
+    .cal-note { color: var(--muted); font-size: 13px; margin: 14px 4px 0; }
+    .cal-day { margin-top: 18px; }
+    .cal-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: baseline; gap: 8px; padding: 8px 4px 6px;
+                background: color-mix(in srgb, var(--bg) 82%, transparent);
+                -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); }
+    .cal-head b { font-size: 20px; font-weight: 700; letter-spacing: -0.015em; }
+    .cal-head span { color: var(--muted); font-size: 14px; }
+    .cal-day.today .cal-head b { color: #C96442; }
+    .cal-card { background: #fff; border-radius: 14px; overflow: hidden;
+                box-shadow: 0 1px 2px rgba(60,40,20,.05), 0 10px 24px -16px rgba(60,40,20,.28); }
+    .cal-none { color: var(--faint); font-size: 14px; padding: 2px 4px 4px; }
+    .ev { display: grid; grid-template-columns: 50px 4px 1fr; column-gap: 12px; padding: 11px 16px; }
+    .ev + .ev { border-top: 1px solid rgba(120,90,60,.12); }
+    .ev .t { text-align: right; font-size: 14px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
+    .ev .t small { display: block; font-weight: 400; color: var(--faint); font-size: 13px; }
+    .ev .bar { border-radius: 2px; background: var(--c, #C96442); height: auto; margin: 0; }
+    .ev .what { min-width: 0; }
+    .ev .title { font-size: 16px; font-weight: 500; line-height: 1.3; }
+    .ev .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+    .ev.past { opacity: .45; }
+    .ev.now { background: linear-gradient(90deg, #FBEDE6, transparent 70%); }
+    .ev.now .title::after { content: "pågår"; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+                            color: #fff; background: #C96442; border-radius: 999px; padding: 1px 7px; margin-left: 8px; vertical-align: 2px; }
+    .ev.free { padding-top: 8px; padding-bottom: 8px; background: color-mix(in srgb, var(--bg) 55%, transparent); }
+    .ev.free .t, .ev.free .title { color: var(--faint); font-weight: 500; font-size: 14px; }
+    .ev.free .bar { background: none; border-left: 2px dotted rgba(120,90,60,.2); border-radius: 0; }
+    @media (max-width: 640px) { .ev { min-height: 56px; } .cal-head { margin: 0 -16px; padding: 8px 20px 6px; } }
+    @media (prefers-reduced-transparency: reduce) { .cal-head { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+    /* --- Kurserna --- */
+    .courses-head { margin: 68px 0 6px; }
+    .courses-sub { color: var(--muted); font-size: 13.5px; margin: 8px 0 18px; }
+    .course { display: grid; grid-template-columns: 190px 1fr 70px; gap: 8px 28px;
+              padding: 26px 0; border-top: 1px solid var(--line); }
+    .course:last-of-type { border-bottom: 1px solid var(--line); }
+    .code { font-size: 12px; letter-spacing: 0.08em; color: var(--muted); }
+    .name { font-family: var(--serif); font-size: 18px; line-height: 1.3; margin-top: 3px;
+            hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
+    .status { text-align: right; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase;
+              color: var(--muted); padding-top: 2px; }
+    .status.efter { color: var(--late); }
+    .row-label { font-size: 12px; color: var(--faint); margin: 0 0 8px; }
+    .row-label:not(:first-child) { margin-top: 18px; }
+    .cells { display: flex; flex-wrap: wrap; gap: 6px; }
+    .cell { width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 3px;
+            background: none; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums;
+            padding: 0; cursor: pointer; }
+    .cell:hover { border-color: var(--muted); color: var(--text); }
+    .cell.klar { background: var(--done); border-color: var(--done); color: var(--bg); }
+    .cell.waiting, .task.waiting .box { outline: 2px dashed var(--muted); outline-offset: 2px; }
+    .cell.efter { border-color: var(--late); color: var(--late); }
+    .cell.idag { border-color: var(--text); color: var(--text); }
+    .note { color: var(--muted); font-size: 13.5px; line-height: 1.6; margin-top: 14px; }
+
+    .footer { margin-top: 32px; font-size: 12.5px; color: var(--faint); line-height: 1.6; }
+    .empty { color: var(--muted); }
+    :focus-visible { outline: 1px solid var(--text); outline-offset: 2px; }
+
+    @media (max-width: 640px) {
+        main { padding: 28px 16px 48px; }
+        h1 { font-size: 26px; }
+        .day { grid-template-columns: 1fr; gap: 6px; }
+        .task { grid-template-columns: 18px 1fr; }
+        .task .crs { grid-column: 2; padding-top: 0; }
+        .course { grid-template-columns: 1fr auto; }
+        .course .body { grid-column: 1 / -1; }
+    }
+    /* Apple-detaljer (se .claude/skills/apple-design): knappar svarar när de trycks ner och fjädrar tillbaka */
+    h1 { letter-spacing: -0.02em; }
+    button { transition: transform .5s linear(0, 0.057, 0.174, 0.312, 0.444, 0.559, 0.658, 0.738, 0.800, 0.850, 0.888,
+             0.916, 0.938, 0.954, 0.966, 0.975, 0.982, 0.987, 0.991, 0.993, 0.995, 0.996, 0.997, 0.998, 1),
+             color .15s, background-color .15s, border-color .15s; -webkit-tap-highlight-color: transparent; }
+    button:active:not(:disabled) { transform: scale(.96); transition-duration: 80ms; }
+    @media (prefers-reduced-motion: reduce) { button:active:not(:disabled) { transform: none; opacity: .7; } }
+
+    /* ---------- Mobilen: som en iPhone-app (grupperade listor, runda bockar, kort) ---------- */
+    @media (max-width: 640px) {
+        :root { --card: #FFFFFF; --cardline: rgba(120,90,60,.12);
+                --cardshadow: 0 1px 2px rgba(60,40,20,.05), 0 8px 20px -14px rgba(60,40,20,.25); }
+        main { padding: 34px 16px 56px; }   /* luft överst: iPhone suddar ut det närmast statusfältet */
+        h1 { font-size: 26px; line-height: 1.25; }
+        .week-head { margin-top: 44px; }
+        h2 { font-size: 24px; font-weight: 600; letter-spacing: -0.015em; }
+        .plan-link button, .nav button { border-radius: 999px; padding: 4px 12px; }
+
+        /* Runda bockar som i Påminnelser, och raderna i vita kort med tunna linjer */
+        .task { grid-template-columns: 22px 1fr; column-gap: 12px; row-gap: 1px; align-items: center;
+                padding: 14px 16px; }
+        .task + .task { border-top: 1px solid var(--cardline); }
+        .task .box { grid-row: 1 / 3; width: 22px; height: 22px; margin: 0; border-radius: 50%;
+                     border: 1.5px solid var(--faint); }
+        .task.done .box::after { left: 7px; top: 3px; width: 5px; height: 10px; border-width: 0 2px 2px 0; }
+        .task .what { grid-column: 2; line-height: 1.35; }
+        .task .crs { grid-column: 2; grid-row: 2; font-size: 12.5px; white-space: normal; }
+        .tag { margin-left: 6px; font-size: 10.5px; }
+
+        .catchup { background: var(--card); border: 0; border-radius: 16px; box-shadow: var(--cardshadow);
+                   padding: 0; overflow: hidden; }
+        .catchup .title { padding: 15px 16px 4px; margin: 0; font-weight: 600; }
+
+        /* Deadlines: datumet som rubrik ovanför, uppgiften i ett kort */
+        .day { display: block; border: 0 !important; padding: 0; margin-top: 24px; }
+        .day .when { display: flex; gap: 8px; align-items: baseline; padding: 0 4px 8px; font-size: 12.5px; }
+        .day .when b { display: inline; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+        .day > div:last-child { background: var(--card); border-radius: 16px; box-shadow: var(--cardshadow); overflow: hidden; }
+        .extra { background: var(--card); border-radius: 16px; box-shadow: var(--cardshadow); overflow: hidden; }
+        .extra summary { padding: 15px 16px; }
+        .extra .task { padding-left: 16px; border-top: 1px solid var(--cardline); }
+
+        /* Kurserna som kort, med status som ett piller */
+        .courses-head { margin-top: 56px; }
+        .course { background: var(--card); border: 0 !important; border-radius: 16px; box-shadow: var(--cardshadow);
+                  padding: 20px 18px; margin-bottom: 16px; gap: 8px 12px; }
+        .status { grid-column: 2; grid-row: 1; justify-self: end; align-self: start; border-radius: 999px; padding: 3px 10px; background: #EEF3EB; color: #4F7255;
+                  letter-spacing: .06em; font-size: 11px; font-weight: 600; }
+        .status.efter { background: #FBEDE6; color: var(--late); }
+        .cells { gap: 6px; }
+        .cell { width: 34px; height: 34px; border-radius: 9px; font-size: 13px; }
+    }
+</style>
+</head>
+<body>
+<main>
+    <div class="date" id="date"></div>
+    <h1 id="headline">Läser kursanteckningarna…</h1>
+    <div class="seg" role="tablist">
+        <button role="tab" data-part="kurser" aria-selected="true">Kurser</button>
+        <button role="tab" data-part="schema" aria-selected="false">Schemat</button>
+    </div>
+
+    <div id="part-kurser">
+    <div id="week"></div>
+    <div id="courses"></div>
+
+    <p class="footer">
+        Bocka av genom att klicka – det sparas direkt i Obsidian. En lektion som varit i schemat utan att
+        vara avbockad räknas som efter. Labbar utan datum har ett ungefärligt mål.
+    </p>
+    </div>
+
+    <!-- Schemat: hela veckan i TimeEdit och grupprumskalendern, med lediga luckor -->
+    <div id="part-schema" hidden>
+        <div id="schedule"></div>
+        <p class="cal-note">Schemat från TimeEdit och grupprumskalendern, en vecka fram. Ledigt räknas 8–20. Livet finns i Kalender.</p>
+    </div>
+</main>
+
+<script src="/ko.js"></script>
+<script>
+    const JARVIS_TOKEN = '__JARVIS_TOKEN__';
+    const MONTHS = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+    const DAYS = ['sön', 'mån', 'tis', 'ons', 'tor', 'fre', 'lör'];
+
+    function esc(s) {
+        return String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    }
+    function shortDate(iso) {
+        const d = new Date(iso + 'T12:00:00');
+        return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+    }
+
+    async function api(path, options = {}) {
+        const res = await fetch(path, {
+            ...options,
+            headers: { 'X-Jarvis-Token': JARVIS_TOKEN, 'Content-Type': 'application/json', ...(options.headers || {}) }
+        });
+        if (!res.ok) throw new Error(await res.text());
+        return res.json();
+    }
+
+    // En rad att bocka av. data-* används av klicket längst ner.
+    function task(t) {
+        const tag = t.kind === 'deadline' ? '<span class="tag deadline">deadline</span>'
+                  : t.kind === 'tenta' ? '<span class="tag deadline">tenta</span>'
+                  : t.kind === 'ungefär' ? '<span class="tag">ungefärligt mål</span>'
+                  : t.kind === 'mål' ? '<span class="tag">eget mål</span>' : '';
+        return `<div class="task ${t.done ? 'done' : ''} ${t.late ? 'late' : ''}" role="checkbox"
+                     aria-checked="${t.done}" tabindex="0"
+                     data-code="${esc(t.code)}" data-label="${esc(t.label)}" data-done="${t.done}">
+                    <span class="box"></span>
+                    <span class="what">${esc(t.text)}${tag}</span>
+                    <span class="crs">${esc(t.course)}</span>
+                </div>`;
+    }
+
+    // Det som ligger efter (lektioner som varit och deadlines som passerat)
+    function catchup(data) {
+        const rows = [];
+        data.courses.forEach(c => {
+            c.lessons.filter(l => l.state === 'efter').forEach(l => rows.push(task({
+                code: c.code, label: l.label, course: c.short, kind: 'lektion', done: false, late: true,
+                text: `${l.label} ${l.topic || ''}`.trim()})));
+            c.overdue.forEach(e => rows.push(task({
+                code: c.code, label: e.label, course: c.short, kind: e.kind, done: false, late: true,
+                text: `${e.text} · ${shortDate(e.date)}`})));
+        });
+        return rows.length ? `<div class="catchup"><div class="title">Ta igen</div>${rows.join('')}</div>` : '';
+    }
+
+    function deadlinesHtml(data) {
+        const list = data.deadlines.filter(e => e.kind === 'deadline' && !e.late);
+        if (!list.length) return '';
+        const rows = list.map(e => `
+            <div class="day">
+                <div class="when"><b>${esc(shortDate(e.date))}</b>${esc(e.when)}</div>
+                <div>${task({ code: e.code, label: e.label, course: e.course, done: false, late: e.late,
+                              kind: /tenta/i.test(e.text) ? 'tenta' : e.kind, text: e.text })}</div>
+            </div>`).join('');
+        return `<div class="week-head"><h2>Deadlines och tentor</h2>
+                    <span class="span">de närmaste tio veckorna</span></div>${rows}`;
+    }
+
+    function extraHtml(data) {
+        if (!data.extra_items.length) return '';
+        const rows = data.extra_items.map(r => task({ ...r, kind: r.date ? 'mål' : '',
+            text: r.text + (r.date ? ` · ${shortDate(r.date)}` : '') })).join('');
+        return `<details class="extra"><summary>Mindre viktigt <span class="count">${data.extra_items.length}</span></summary>
+                    ${rows}</details>`;
+    }
+
+    function weekHtml(data) {
+        return `<div class="plan-link">Vad du gör och när ligger i <button data-open-plan>Plan</button>.</div>
+                ${catchup(data)}${deadlinesHtml(data)}${extraHtml(data)}`;
+    }
+
+    function cell(code, label, text, state, title) {
+        return `<button class="cell ${state}" title="${esc(title)}"
+                    data-code="${esc(code)}" data-label="${esc(label)}" data-done="${state === 'klar'}">${esc(text)}</button>`;
+    }
+
+    function courseHtml(c) {
+        let body = '';
+        const notes = [];
+        if (c.lessons.length) {
+            body += `<div class="row-label">Lektioner</div><div class="cells">` +
+                c.lessons.map(l => cell(c.code, l.label, l.number, l.state,
+                    `${l.label}${l.topic ? ' – ' + l.topic : ''}${l.date ? ' · ' + shortDate(l.date) : ''}`)).join('') +
+                `</div>`;
+            notes.push(`${c.lessons_done} av ${c.lessons.length} lektioner`);
+        }
+        if (c.labs) {
+            body += `<div class="row-label">Labbar</div><div class="cells">` +
+                c.labs.items.map(l => cell(c.code, l.label, l.label.replace(/^Labb\s*/i, ''),
+                    l.done ? 'klar' : '', l.label)).join('') + `</div>`;
+            if (c.labs.left) {
+                let s = `${c.labs.left} kvar`;
+                if (c.labs.end) s += ` till ${shortDate(c.labs.end)}`;
+                if (c.labs.pace) s += `, ${c.labs.pace}`;
+                if (c.labs.sessions) s += ` · ${c.labs.sessions} redovisningstillfällen kvar`;
+                notes.push(s);
+            } else {
+                notes.push('Alla labbar klara');
+            }
+        }
+        let lines = esc(notes.join(' · '));
+        if (c.upcoming.length) {
+            const e = c.upcoming[0];
+            lines += (lines ? '<br>' : '') + `Nästa deadline: ${esc(e.text)}, ${esc(shortDate(e.date))}`;
+        }
+        c.reading.forEach(r => { lines += (lines ? '<br>' : '') + `${esc(r.section)}: ${esc(r.text)}`; });
+        return `<section class="course">
+            <div><div class="code">${esc(c.code)}</div><div class="name">${esc(c.name)}</div></div>
+            <div class="body">${body}<div class="note">${lines}</div></div>
+            <div class="status ${c.status === 'efter' ? 'efter' : ''}">${esc(c.status)}</div>
+        </section>`;
+    }
+
+    function render(data) {
+        document.getElementById('date').textContent = data.date_text;
+        document.getElementById('headline').textContent = data.headline;
+        document.getElementById('week').innerHTML = weekHtml(data);
+        document.getElementById('courses').innerHTML = data.courses.length
+            ? `<h2 class="courses-head">Hela kurserna</h2>
+               <p class="courses-sub">En ruta per lektion och labb. Gul kant = ligger efter.</p>
+               ${data.courses.map(courseHtml).join('')}`
+            : '<p class="empty">Inga kursanteckningar hittades i Obsidian (Jarvis/Kurser).</p>';
+        markQueued();
+    }
+
+    // ---------- Avbockningar som väntar på att datorn vaknar (mobilen, se ko.js) ----------
+    function markOne(b) {
+        document.querySelectorAll('[data-code][data-label]').forEach(el => {
+            if (el.dataset.code !== b.kurs || el.dataset.label !== b.rad) return;
+            el.dataset.done = String(b.klar);
+            el.classList.toggle(el.classList.contains('cell') ? 'klar' : 'done', b.klar);
+            el.setAttribute('aria-checked', String(b.klar));
+            el.classList.add('waiting');
+            el.title = 'Väntar på datorn – sparas när den är vaken';
+        });
+    }
+    async function markQueued() {
+        for (const item of await Ko.items('/api/studier/klar')) markOne(item.body);
+    }
+    Ko.listen(() => load());
+    Ko.sendNow(JARVIS_TOKEN);   // skicka det som väntar, om datorn är vaken
+
+    async function load() {
+        loadSchedule();          // schemat läses för sig (appen kallar load() vid flikbyte)
+        try {
+            render(await api('/api/studier'));
+        } catch (e) {
+            document.getElementById('headline').textContent = 'Kunde inte läsa kursanteckningarna.';
+        }
+    }
+
+    // Schemat en vecka fram: alla pass, grupprummen och lediga luckor (core/kalender.py, delen "skolan")
+    // En färg per kurs (samma som på Kalender); grupprummen är gröna
+    const COLORS = ['#C96442', '#5B7FA6', '#B08A3E', '#8A6AA8', '#4F8C8A', '#B5607A'];
+    const ROOM_COLOR = '#4F7255';
+    let scheduleOnce = false;
+    async function loadSchedule() {
+        // Apple Kalender läses i bakgrunden första gången efter omstart: fråga igen strax efter
+        if (!scheduleOnce) { scheduleOnce = true; setTimeout(loadSchedule, 4000); }
+        let data;
+        try { data = await api('/api/kalender'); } catch (e) { return; }
+        const days = data.skolan.dagar;
+        const codes = [...new Set(days.flatMap(d => d.handelser).filter(e => e.kalla === 'schema').map(e => e.kod || e.kurs))].sort();
+        const colorOf = Object.fromEntries(codes.map((c, i) => [c, COLORS[i % COLORS.length]]));
+        const row = e => e.ledigt ? `
+            <div class="ev free"><div class="t">${esc(e.start)}<small>${esc(e.slut)}</small></div><div class="bar"></div>
+                <div class="what"><div class="title">Ledigt · ${esc(e.langd)}</div></div></div>` : `
+            <div class="ev ${e.forbi ? 'past' : ''} ${e.pagar ? 'now' : ''}" style="--c:${e.kalla === 'kalender' ? ROOM_COLOR : colorOf[e.kod || e.kurs]}">
+                <div class="t">${e.heldag ? 'heldag' : esc(e.start) + (e.slut ? `<small>${esc(e.slut)}</small>` : '')}</div>
+                <div class="bar"></div>
+                <div class="what"><div class="title">${esc(e.titel)}</div>
+                    <div class="sub">${esc(e.kalla === 'kalender' ? 'Grupprum' : [e.kurs, e.plats].filter(Boolean).join(' · '))}</div></div>
+            </div>`;
+        document.getElementById('schedule').innerHTML =
+            (data.fel.includes('schemat') ? '<p class="cal-note">Kunde inte läsa schemat.</p>' : '') +
+            days.map((d, i) => `
+                <section class="cal-day ${i === 0 ? 'today' : ''}">
+                    <div class="cal-head"><b>${esc(d.namn)}</b><span>${esc(i < 2 ? d.datumtext : d.datumtext.replace(/^\S+ /, ''))}</span></div>
+                    ${d.handelser.length ? `<div class="cal-card">${d.handelser.map(row).join('')}</div>` : '<div class="cal-none">Inget i schemat</div>'}
+                </section>`).join('');
+    }
+
+    // Flikarna Kurser och Schemat; vald flik sparas i webbläsaren (bara en bekvämlighet)
+    let part = 'kurser';
+    try { part = localStorage.getItem('studier-flik') || 'kurser'; } catch (e) {}
+    function showPart(name) {
+        part = name;
+        document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-selected', b.dataset.part === part));
+        document.getElementById('part-kurser').hidden = part !== 'kurser';
+        document.getElementById('part-schema').hidden = part !== 'schema';
+    }
+    document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+        showPart(b.dataset.part);
+        try { localStorage.setItem('studier-flik', part); } catch (e) {}
+        window.scrollTo(0, 0);
+    }));
+    showPart(part);
+
+    async function toggle(el) {
+        try {
+            const body = { kurs: el.dataset.code, rad: el.dataset.label, klar: el.dataset.done !== 'true' };
+            const answer = await api('/api/studier/klar', {
+                method: 'POST',
+                body: JSON.stringify({ ...body, beskrivning: (body.klar ? 'Bockat av ' : 'Ångrat ') + body.rad })
+            });
+            if (Ko.queued(answer)) markOne(body);   // datorn sover: väntar i mobilen
+            else render(answer);
+        } catch (e) {
+            const full = { ...body, beskrivning: (body.klar ? 'Bockat av ' : 'Ångrat ') + body.rad };
+            if (e instanceof TypeError && await Ko.fallback('/api/studier/klar', full)) { markOne(body); return; }
+            alert(e instanceof TypeError ? 'Bengan sover – det här går först när datorn är vaken.'
+                                         : 'Kunde inte spara: ' + e.message);
+        }
+    }
+
+    document.addEventListener('click', ev => {
+        if (ev.target.closest('[data-open-plan]')) {
+            try { window.parent.showView('plan'); } catch (e) { location.href = '/plan'; }
+            return;
+        }
+        const el = ev.target.closest('.task, .cell');
+        if (el) toggle(el);
+    });
+    document.addEventListener('keydown', ev => {
+        const el = ev.target.closest && ev.target.closest('.task');
+        if (el && (ev.key === ' ' || ev.key === 'Enter')) { ev.preventDefault(); toggle(el); }
+    });
+
+    load();
+</script>
+</body>
+</html>

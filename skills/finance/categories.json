@@ -1,0 +1,56 @@
+{
+  "boende": [
+    "hyra", "försäkring", "hemförsäkring", "el ", "vattenfall", "fortum",
+    "bredband", "comhem", "boxer", "a-kassa", "unions", "facket", "swg"
+  ],
+  "prenumerationer": [
+    "spotify", "netflix", "storytel", "disney", "hbo", "subscription",
+    "telia", "telenor", "hi3g"
+  ],
+  "mat hemma": [
+    "ica", "coop", "lidl", "willys", "willy", "hemköp", "hemkop",
+    "city gross", "mathem"
+  ],
+  "alkohol & uteliv": [
+    "systembolaget", "systembola", "flamman pub", "pub ", "bar ",
+    "pitchers", "brygg"
+  ],
+  "restaurang & café": [
+    "foodora", "uber eats", "pizz", "sushi", "restaurang", "burger",
+    "mcdonald", "kebab", "falafel", "subway", "kårallen", "karallen",
+    "espresso house", "cafe", "café", "coffee"
+  ],
+  "nöje": [
+    "bio ", "cinema", "sf bio", "filmstaden", "steam", "ticketmaster",
+    "eventbrite", "axs sweden", "spel", "bowling", "aktivitet", "karaoke"
+  ],
+  "transport": [
+    "sl ", "västtrafik", "skånetrafiken", "hallandstrafiken",
+    "östgötatrafiken", "ostgotatrafiken", "södermanland", "sodermanland",
+    "västmanland", "vastmanland", "sj ", "sj ab", "sj app", "tåg",
+    "uber", "ubr", "taxi", "parkering", "easypark", "bensin",
+    "ok q8", "preem", "circle k", "st1", "ryde", "voiscooter", "voi "
+  ],
+  "resor": [
+    "flyg", "sas ", "norwegian", "ryanair", "hotel", "scandic",
+    "booking", "airbnb", "trainplane", "alcudia"
+  ],
+  "shopping": [
+    "elgiganten", "media markt", "inet", "komplett", "webhallen",
+    "apple ", "samsung", "netonnet", "kjell", "biltema", "jula",
+    "clas ohlson", "ikea", "stadium", "intersport", "zalando",
+    "h&m", "zara", "hm.com", "shein", "nelly", "blocket", "unisport"
+  ],
+  "hälsa": [
+    "apotek", "apotea", "kronans", "synsam", "alensa", "gym",
+    "sats ", "friskis", "vårdcentral", "tandläk"
+  ],
+  "klarna & delbetalning": [
+    "klarna", "qliro", "anyfin", "collector", "walley"
+  ],
+  "inkomst": [
+    "lön", "loneut", "arbetsgivare", "swish in", "överfört från",
+    "insättning", "inkomst", "återbet", "csn", "studiebidrag",
+    "skatteåterbäring", "skatteverket"
+  ]
+}

@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<style>html { touch-action: manipulation; }</style><script>document.addEventListener('gesturestart', e => e.preventDefault());</script>   <!-- ingen zoom i mobilappen -->
+<title>Sälja</title>
+<style>
+    /* Sälja: bilder blir ett annonsutkast för Tradera (skills/tradera/). Gemini skriver texten,
+       Tradera ger kategori och prisförslag. Inget läggs upp förrän Noel tryckt "Lägg upp" två gånger. */
+    :root {
+        --bg: #FBF8F2; --card: #FFFFFF; --text: #2A2420; --muted: #786C60; --faint: #A89C8E;
+        --cardline: rgba(120,90,60,.12); --accent: #C96442; --accent-soft: #FBEDE6; --late: #B5532F; --ok: #4F7255;
+        --serif: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
+        --sans: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+        --shadow: 0 1px 2px rgba(60,40,20,.05), 0 10px 24px -16px rgba(60,40,20,.28);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 var(--sans);
+                 -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+    main { max-width: 720px; margin: 0 auto; padding: 36px 28px 56px; }
+    .date { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+    h1 { font-family: var(--serif); font-weight: 600; font-size: 34px; line-height: 1.1; letter-spacing: -0.022em; margin: 8px 0 4px; }
+    h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin: 28px 4px 8px; }
+    .status { color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+    .warn { color: var(--late); background: var(--accent-soft); border-radius: 12px; padding: 10px 14px; margin-top: 12px; font-size: 14px; }
+    .msg { margin-top: 10px; font-size: 14px; color: var(--ok); min-height: 1em; white-space: pre-line; }
+    .msg.err { color: var(--late); }
+
+    .card { background: var(--card); border-radius: 14px; box-shadow: var(--shadow); padding: 16px; }
+    .card + .card { margin-top: 14px; }
+    .new { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; cursor: pointer;
+           border: 1.5px dashed rgba(201,100,66,.45); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .new input { display: none; }
+    .thumbs { display: flex; gap: 8px; overflow-x: auto; margin: -2px 0 10px; }
+    .thumbs img { width: 76px; height: 76px; object-fit: cover; border-radius: 10px; background: var(--bg); flex: none; }
+    label.f { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; letter-spacing: .02em; }
+    input.t, textarea, select { width: 100%; font: 15px/1.4 var(--sans); padding: 9px 11px; border-radius: 10px;
+               border: 1px solid var(--cardline); background: #fff; color: var(--text); }
+    textarea { resize: vertical; min-height: 120px; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+    .hint { font-size: 13px; color: var(--muted); margin-top: 6px; }
+    .hint b { color: var(--accent); }
+    .seg { display: inline-flex; background: var(--bg); border-radius: 10px; padding: 3px; margin-top: 2px; }
+    .seg button { font: 600 14px var(--sans); border: 0; background: none; color: var(--muted); padding: 7px 14px; border-radius: 8px; cursor: pointer; }
+    .seg button.on { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(60,40,20,.12); }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+    button.b { font: 600 15px var(--sans); border: 0; border-radius: 999px; padding: 10px 16px; cursor: pointer;
+               background: var(--accent-soft); color: var(--accent); min-height: 44px;
+               transition: transform .12s cubic-bezier(.3,1.6,.5,1); }
+    button.b:active { transform: scale(.95); transition-duration: 0s; }
+    button.b.main { background: var(--accent); color: #fff; }
+    button.b.ghost { background: transparent; color: var(--muted); }
+    button.b.armed { background: var(--late); color: #fff; }
+    button.b:disabled { opacity: .5; }
+    .err-line { color: var(--late); font-size: 14px; margin-top: 8px; }
+    .none { color: var(--faint); font-size: 14px; padding: 4px; }
+    .out { display: flex; justify-content: space-between; gap: 12px; padding: 10px 4px; font-size: 14px; border-top: 1px solid var(--cardline); }
+    .out:first-child { border-top: 0; }
+    .out a { color: var(--text); text-decoration: none; }
+    .out span:last-child { color: var(--muted); white-space: nowrap; }
+    .foot { color: var(--faint); font-size: 13px; margin-top: 24px; text-align: center; }
+
+    @media (max-width: 760px) {
+        html, body { background: #F2EDE5; }
+        main { padding: 34px 16px 40px; }   /* luft överst: iPhone suddar ut det närmast statusfältet */
+        .card { box-shadow: 0 1px 2px rgba(60,40,20,.05); }
+        input.t, textarea, select { font-size: 16px; }   /* ingen inzoomning i iPhone */
+    }
+    @media (prefers-reduced-motion: reduce) { button.b { transition: none; } }
+    @media (prefers-contrast: more) { :root { --muted: #4F453C; --faint: #6E6358; } .card { box-shadow: 0 0 0 1px #6E6358; } }
+</style>
+</head>
+<body>
+<main>
+    <div class="date">Tradera</div>
+    <h1>Sälja</h1>
+    <div class="status">
+        <span id="senast"></span>
+        <button class="b ghost" id="kolla">Kolla nu</button>
+        <button class="b ghost" id="notiser" hidden>Slå på notiser</button>
+    </div>
+    <div class="warn" id="ute-koppling" hidden>Tradera är inte kopplat. Kör <b>./jarvis tradera koppla</b> på datorn.</div>
+    <div class="msg" id="msg"></div>
+
+    <h2>Ny annons</h2>
+    <label class="card new"><input type="file" id="bilder" accept="image/*" multiple>＋ Välj bilder (högst 8)</label>
+
+    <h2>Utkast</h2>
+    <div id="utkast"></div>
+
+    <h2>Ute på Tradera</h2>
+    <div class="card" id="ute"></div>
+
+    <p class="foot">Texten föreslås av Gemini (bara bilderna skickas), kategori och pris kommer från Tradera.
+        Inget läggs upp förrän du trycker.</p>
+</main>
+
+<script>
+    const JARVIS_TOKEN = '__JARVIS_TOKEN__';
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    const $ = id => document.getElementById(id);
+    const H = { 'X-Jarvis-Token': JARVIS_TOKEN };
+    let data = null;
+
+    async function call(body) {
+        const res = await fetch('/api/salja', body ? { method: 'POST', body: JSON.stringify(body),
+            headers: { ...H, 'Content-Type': 'application/json' } } : { headers: H });
+        if (!res.ok) throw new Error((await res.text()).match(/Message: (.*?)\.?<\/p>/)?.[1] || 'Något gick fel (' + res.status + ').');
+        return res.json();
+    }
+    function say(text, err) { $('msg').textContent = text || ''; $('msg').classList.toggle('err', !!err); }
+
+    // ---------- Visa ----------
+    function render(d) {
+        data = d;
+        $('senast').textContent = d.senast ? 'Kollad ' + new Date(d.senast).toLocaleString('sv-SE', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+        $('ute-koppling').hidden = d.kopplad;
+        $('utkast').innerHTML = d.utkast.length ? d.utkast.map(card).join('') : '<div class="none">Inga utkast. Välj bilder ovan.</div>';
+        $('ute').innerHTML = d.ute.length ? d.ute.map(u => `<div class="out">
+            <span>${u.lank ? `<a href="${esc(u.lank)}" target="_blank" rel="noopener">${esc(u.titel)}</a>` : esc(u.titel)}</span>
+            <span>${u.status === 'sald' ? 'såld ' + (u.salt_for || '') + ' kr' : (u.typ === 'auktion' ? 'auktion ' : '') + u.pris + ' kr'}</span></div>`).join('')
+            : '<div class="none">Inget ute just nu.</div>';
+        for (const u of d.utkast) { loadThumbs(u); if (u.status === 'utkast') loadShipping(u); }
+    }
+
+    function card(u) {
+        if (u.status === 'skickad') return `<div class="card"><b>${esc(u.titel)}</b><div class="hint">Skickad till Tradera – väntar på att den ska synas.</div></div>`;
+        const p = u.prisforslag;
+        const price = p ? `Liknande saker har sålts för <b>${p.low}–${p.high} kr</b>, mitt i ${p.suggested} kr.` : 'För få sålda liknande saker för ett prisförslag från Tradera.';
+        const opt = (list, cur) => list.map(o => `<option ${o == cur ? 'selected' : ''}>${esc(o)}</option>`).join('');
+        const cats = (u.kategorier || []).map(c => `<option value="${c.id}" ${c.id == u.kategori ? 'selected' : ''}>${esc(c.namn)}</option>`).join('');
+        const attrs = (u.egenskaper || []).map(e => `<label class="f">${esc(e.namn)}</label>
+            <select data-attr="${e.id}"><option value="">Välj …</option>${opt(e.alternativ, (u.egenskapsval || {})[e.id])}</select>`).join('');
+        const auction = u.typ === 'auktion';
+        return `<div class="card" data-id="${u.id}">
+            <div class="thumbs" data-thumbs="${u.id}"></div>
+            ${u.fel ? `<div class="err-line">Tradera sa nej senast: ${esc(u.fel)}</div>` : ''}
+            ${u.saknas && u.saknas.length ? `<div class="hint">Syntes inte på bilderna, fyll i: <b>${esc(u.saknas.join(', '))}</b></div>` : ''}
+            <label class="f">Titel</label><input class="t" data-k="titel" value="${esc(u.titel)}" maxlength="80">
+            <label class="f">Beskrivning</label><textarea data-k="beskrivning">${esc(u.beskrivning)}</textarea>
+            <label class="f">Kategori</label>
+            ${cats ? `<select data-cat>${cats}</select>` : '<div class="err-line">Hittade ingen kategori – ändra titeln och gör ett nytt utkast.</div>'}
+            ${u.skick_id ? `<label class="f">Skick</label><select data-k="skick"><option value="">Välj …</option>${opt(u.skick_alternativ, u.skick)}</select>` : ''}
+            ${attrs}
+            <label class="f">Sälj som</label>
+            <div class="seg" data-typ><button class="${auction ? '' : 'on'}" data-v="kopnu">Köp nu</button><button class="${auction ? 'on' : ''}" data-v="auktion">Auktion</button></div>
+            <div class="two">
+                <div><label class="f">${auction ? 'Utropspris' : 'Pris'} (kr)</label><input class="t" type="number" inputmode="numeric" data-k="pris" value="${u.pris ?? ''}"></div>
+                ${auction ? `<div><label class="f">Köp nu (valfritt)</label><input class="t" type="number" inputmode="numeric" data-k="kopnu_pris" value="${u.kopnu_pris ?? ''}"></div>` : '<div></div>'}
+            </div>
+            <div class="hint">${price}</div>
+            ${auction ? `<label class="f">Dagar</label><select data-k="dagar">${opt([3,5,7,10,14], u.dagar)}</select>` : '<div class="hint">Köp nu ligger ute i 30 dagar.</div>'}
+            <div class="two">
+                <div><label class="f">Vikt med förpackning (kg)</label><input class="t" type="number" step="0.1" inputmode="decimal" data-k="vikt" value="${u.vikt}"></div>
+                <div><label class="f">Frakt (köparen betalar)</label><select data-frakt="${u.id}"><option value="">Laddar …</option></select></div>
+            </div>
+            <div class="row">
+                <button class="b main" data-publish>Lägg upp på Tradera</button>
+                <button class="b ghost" data-delete>Ta bort</button>
+            </div>
+            ${u.saknas_nu.length ? `<div class="hint">Saknas: ${esc(u.saknas_nu.join(', '))}</div>` : ''}
+        </div>`;
+    }
+
+    async function loadThumbs(u) {
+        const box = document.querySelector(`[data-thumbs="${u.id}"]`);
+        if (!box || box.childElementCount) return;
+        for (const n of u.bilder) {
+            const res = await fetch(`/api/salja/bild?id=${u.id}&n=${encodeURIComponent(n)}`, { headers: H });
+            if (!res.ok) continue;
+            const img = document.createElement('img');
+            img.src = URL.createObjectURL(await res.blob());
+            box.appendChild(img);
+        }
+    }
+
+    async function loadShipping(u) {
+        const sel = document.querySelector(`[data-frakt="${u.id}"]`);
+        if (!sel) return;
+        const res = await fetch('/api/salja/frakt?vikt=' + encodeURIComponent(u.vikt), { headers: H });
+        const d = res.ok ? await res.json() : { frakt: [] };
+        sel.innerHTML = '<option value="">Välj …</option>' + d.frakt.map((f, i) =>
+            `<option value="${i}" ${u.frakt && u.frakt.produkt_id === f.produkt_id ? 'selected' : ''}>${esc(f.namn)} – ${f.kostnad} kr</option>`).join('');
+        sel._choices = d.frakt;
+        if (d.fel) say(d.fel, true);
+    }
+
+    // ---------- Ändra ----------
+    async function change(id, andringar, rerender) {
+        try { const d = await call({ atgard: 'andra', id, andringar }); if (rerender) render(d); else data = d; say(''); }
+        catch (e) { say(e.message, true); }
+    }
+
+    $('utkast').addEventListener('change', async ev => {
+        const el = ev.target, cardEl = el.closest('[data-id]');
+        if (!cardEl) return;
+        const id = cardEl.dataset.id;
+        if (el.dataset.k) {
+            const v = el.dataset.k === 'vikt' ? parseFloat(el.value) : el.value;
+            await change(id, { [el.dataset.k]: v }, el.dataset.k === 'vikt');
+        } else if (el.dataset.attr) {
+            const u = data.utkast.find(x => x.id === id);
+            await change(id, { egenskapsval: { ...(u.egenskapsval || {}), [el.dataset.attr]: el.value } });
+        } else if (el.dataset.frakt !== undefined) {
+            const f = el._choices && el._choices[el.value];
+            await change(id, { frakt: f || null });
+        } else if (el.hasAttribute('data-cat')) {
+            say('Hämtar skick och prisförslag för kategorin …');
+            try { render(await call({ atgard: 'kategori', id, kategori: parseInt(el.value, 10) })); say(''); }
+            catch (e) { say(e.message, true); }
+        }
+    });
+
+    // Två tryck för att lägga upp: första trycket frågar, andra gör det
+    let armed = null;
+    $('utkast').addEventListener('click', async ev => {
+        const cardEl = ev.target.closest('[data-id]');
+        if (!cardEl) return;
+        const id = cardEl.dataset.id;
+        const seg = ev.target.closest('[data-typ] button');
+        if (seg) return change(id, { typ: seg.dataset.v }, true);
+        const btn = ev.target.closest('[data-publish], [data-delete]');
+        if (!btn) return;
+        if (armed !== btn) {
+            if (armed) { armed.classList.remove('armed'); armed.textContent = armed.dataset.label; }
+            armed = btn; btn.dataset.label = btn.textContent; btn.classList.add('armed');
+            const u = data.utkast.find(x => x.id === id);
+            btn.textContent = btn.hasAttribute('data-publish') ? `Säker? Lägg upp för ${u.pris} kr` : 'Säker? Ta bort';
+            return;
+        }
+        armed = null;
+        cardEl.querySelectorAll('button').forEach(b => b.disabled = true);
+        say(btn.hasAttribute('data-publish') ? 'Lägger upp på Tradera …' : '');
+        try {
+            const d = await call({ atgard: btn.hasAttribute('data-publish') ? 'lagg-upp' : 'ta-bort', id });
+            render(d); say(d.resultat, /nej|inte|gick fel/i.test(d.resultat || ''));
+        } catch (e) { say(e.message, true); cardEl.querySelectorAll('button').forEach(b => b.disabled = false); }
+    });
+
+    // ---------- Nya bilder ----------
+    // Bilderna görs mindre i mobilen (högst 1600 px) innan de skickas. Då försvinner också
+    // platsen och annat som kameran sparat i filen.
+    function shrink(file) {
+        return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => {
+                const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+                const c = document.createElement('canvas');
+                c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+                c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                URL.revokeObjectURL(img.src);
+                resolve(c.toDataURL('image/jpeg', 0.85).split(',')[1]);
+            };
+            img.onerror = () => reject(new Error('En bild gick inte att läsa.'));
+            img.src = URL.createObjectURL(file);
+        });
+    }
+
+    $('bilder').addEventListener('change', async ev => {
+        const files = [...ev.target.files].slice(0, 8);
+        ev.target.value = '';
+        if (!files.length) return;
+        say('Bengan tittar på bilderna och frågar Tradera om pris …');
+        try {
+            const bilder = [];
+            for (const f of files) bilder.push({ data: await shrink(f), typ: '.jpg' });
+            const d = await call({ atgard: 'nytt', bilder });
+            render(d); say('Klart! Kolla utkastet och ändra det som behövs.');
+        } catch (e) { say(e.message, true); }
+    });
+
+    $('kolla').addEventListener('click', async () => {
+        $('kolla').disabled = true; say('Kollar Tradera …');
+        try { const d = await call({ atgard: 'kolla' }); render(d); say(d.resultat); }
+        catch (e) { say(e.message, true); }
+        $('kolla').disabled = false;
+    });
+
+    // ---------- Notiser i mobilen (interfaces/push.py) ----------
+    const appWin = window.parent || window;
+    async function setupPush() {
+        if (['localhost', '127.0.0.1'].includes(location.hostname)) return;
+        if (!('serviceWorker' in appWin.navigator) || !('PushManager' in appWin) || !('Notification' in appWin)) return;
+        const reg = await appWin.navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.getSubscription();
+        $('notiser').hidden = !!sub && appWin.Notification.permission === 'granted';
+    }
+    $('notiser').addEventListener('click', async () => {
+        try {
+            if (await appWin.Notification.requestPermission() !== 'granted') return say('Notiser är avslagna i iPhonens inställningar.', true);
+            const info = await (await fetch('/api/push', { headers: H })).json();
+            const b64 = info.nyckel.replace(/-/g, '+').replace(/_/g, '/');
+            const key = Uint8Array.from(atob(b64 + '='.repeat((4 - b64.length % 4) % 4)), c => c.charCodeAt(0));
+            const reg = await appWin.navigator.serviceWorker.ready;
+            const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+            const res = await fetch('/api/push', { method: 'POST', body: JSON.stringify(sub.toJSON()),
+                                                   headers: { ...H, 'Content-Type': 'application/json' } });
+            if (!res.ok) throw new Error('Datorn tog inte emot det.');
+            $('notiser').hidden = true; say('Notiser är på.');
+        } catch (e) { say('Gick inte att slå på notiser: ' + e.message, true); }
+    });
+
+    async function load() { try { render(await call()); } catch (e) { say(e.message, true); } }
+    window.load = load;   // appen anropar load() vid flikbyte
+    load();
+    setupPush().catch(() => {});
+</script>
+</body>
+</html>

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<style>html { touch-action: manipulation; }</style><script>document.addEventListener('gesturestart', e => e.preventDefault());</script>   <!-- ingen zoom i mobilappen (nyp eller dubbeltryck) -->
+<title>Servern</title>
+<style>
+    /* Servern: hur servern mår, utan AI (data från skills/server/halsa.py). Samma stil som Idag. */
+    :root {
+        --bg: #FBF8F2; --card: #FFFFFF; --text: #2A2420; --muted: #786C60; --faint: #A89C8E;
+        --cardline: rgba(120,90,60,.12); --accent: #C96442; --accent-soft: #FBEDE6;
+        --late: #B5532F; --sage: #4F7255; --sage-soft: #EEF3EB;
+        --serif: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
+        --sans: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+        --shadow: 0 1px 2px rgba(60,40,20,.05), 0 10px 24px -16px rgba(60,40,20,.28);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 var(--sans);
+                 -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+    main { max-width: 980px; margin: 0 auto; padding: 40px 28px 64px; }
+
+    .date { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+    h1 { font-family: var(--serif); font-weight: 600; font-size: 34px; line-height: 1.1; letter-spacing: -0.022em; margin: 8px 0 10px; }
+    .lead { font-size: 17px; margin: 0; }
+    .lead.ok { color: var(--sage); }
+    .warn { display: flex; align-items: center; gap: 10px; color: var(--late); background: var(--card); border-radius: 16px;
+            padding: 12px 18px; box-shadow: var(--shadow); margin-top: 10px; }
+    .warn::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); flex: none;
+                    box-shadow: 0 0 0 4px var(--accent-soft); }
+
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 34px; align-items: start; }
+    .card { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; }
+    .card.wide { grid-column: 1 / -1; }
+    .card h2 { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0; padding: 18px 20px 8px; }
+    .big { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; padding: 0 20px; }
+    .big small { font-size: 15px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
+    .big.bad { color: var(--late); }
+    .kv { display: flex; justify-content: space-between; gap: 12px; padding: 11px 20px; font-size: 14px; }
+    .kv + .kv, .big + .kv { border-top: 1px solid var(--cardline); }
+    .big + .kv { margin-top: 14px; }
+    .kv span:first-child { color: var(--muted); }
+    .kv .bad { color: var(--late); font-weight: 600; }
+    .empty { color: var(--faint); padding: 6px 20px 18px; font-size: 14px; }
+    .note { color: var(--muted); font-size: 13px; margin-top: 28px; line-height: 1.55; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th { text-align: right; font-weight: 500; color: var(--muted); font-size: 12.5px; padding: 6px 20px 8px; }
+    td { text-align: right; padding: 10px 20px; border-top: 1px solid var(--cardline); }
+    th:first-child, td:first-child { text-align: left; }
+
+    @media (max-width: 760px) {
+        html, body { background: #F2EDE5; }
+        main { padding: 34px 16px 56px; }   /* luft överst: iPhone suddar ut det närmast statusfältet */
+        .grid { grid-template-columns: 1fr; gap: 20px; margin-top: 20px; }
+        .card { box-shadow: 0 1px 2px rgba(60,40,20,.05); }
+        .card h2 { font-size: 17px; letter-spacing: -0.01em; text-transform: none; color: var(--text); padding: 15px 18px 6px; }
+        .big, .kv, .empty { padding-left: 18px; padding-right: 18px; }
+        th, td { padding-left: 12px; padding-right: 12px; }
+    }
+    @media (prefers-contrast: more) { :root { --muted: #4F453C; --faint: #6E6358; } .card { box-shadow: 0 0 0 1px #6E6358; } }
+</style>
+</head>
+<body>
+<main>
+    <div class="date" id="date">Servern</div>
+    <h1>Hur mår servern?</h1>
+    <p class="lead" id="lead"></p>
+    <div id="warnings"></div>
+    <div class="grid" id="grid"></div>
+    <p class="note" id="note"></p>
+</main>
+
+<script>
+    const JARVIS_TOKEN = '__JARVIS_TOKEN__';
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    const MONTHS = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+    const dash = v => v === null || v === undefined ? '–' : v;
+    const kv = (label, value, bad = false) => `<div class="kv"><span>${label}</span><span class="${bad ? 'bad' : ''}">${value}</span></div>`;
+
+    function since(seconds) {
+        const d = Math.floor(seconds / 86400), h = Math.floor(seconds % 86400 / 3600);
+        return d ? `${d} d ${h} h` : `${h} h ${Math.floor(seconds % 3600 / 60)} min`;
+    }
+
+    function render(data) {
+        const lead = document.getElementById('lead');
+        if (!data.server) {
+            lead.textContent = 'Mäts bara när Bengan körs på servern (Linux). Här på Macen finns inga mätvärden.';
+            return;
+        }
+        const n = data.nu, g = data.granser;
+        lead.textContent = data.varningar.length ? '' : 'Allt ser bra ut.';
+        lead.className = 'lead' + (data.varningar.length ? '' : ' ok');
+        document.getElementById('warnings').innerHTML = data.varningar.map(w => `<div class="warn">${esc(w)}</div>`).join('');
+
+        const t = n.temp, b = n.batteri, d = n.disk, m = n.minne, s = n.smart;
+        const heat = `<section class="card"><h2>Värme</h2>${t ? `
+            <div class="big ${t.cpu > g.cpu ? 'bad' : ''}">${Math.round(t.cpu)} °C <small>processorn</small></div>
+            ${n.flaktar.map(f => kv(esc(f.namn), `${dash(f.rpm)} varv/min${f.max ? ` <small>(max ${f.max})</small>` : ''}`)).join('')}`
+            : '<div class="empty">Kunde inte läsa temperaturen.</div>'}</section>`;
+
+        const bat = `<section class="card"><h2>Batteri</h2>${b ? `
+            <div class="big ${b.laddare ? '' : 'bad'}">${dash(b.laddning)} % <small>${b.laddare ? 'laddaren i' : 'går på batteri'}</small></div>
+            ${kv('Rymmer av nytt', b.halsa !== null ? b.halsa + ' %' : '–', b.halsa !== null && b.halsa < g.batteri)}
+            ${kv('Laddcykler', dash(b.cykler))}
+            ${kv('Status', esc(b.status))}`
+            : '<div class="empty">Kunde inte läsa batteriet.</div>'}</section>`;
+
+        const disk = `<section class="card"><h2>Disken</h2>${d ? `
+            <div class="big ${d.procent > g.disk ? 'bad' : ''}">${d.procent} % <small>full · ${d.ledigt_gb} av ${d.total_gb} GB ledigt</small></div>` : ''}
+            ${s ? kv('SMART', s.ok ? 'PASSED' : 'varnar', !s.ok) + kv('Fel (sektorer)', s.fel, s.fel > 0)
+                  + (s.slitage !== null ? kv('SSD:ns slitage', s.slitage + ' %') : '')
+                  + (s.timmar !== null ? kv('Igång totalt', Math.round(s.timmar / 24) + ' dygn') : '')
+                  + kv('SMART läst', s.alder_h < 1 ? 'senaste timmen' : `för ${Math.round(s.alder_h)} h sedan`, s.alder_h > 3)
+                : kv('SMART', 'ingen fil från root-jobbet', true)}</section>`;
+
+        const mem = `<section class="card"><h2>Minne och upptid</h2>${m ? `
+            <div class="big ${m.ledigt_procent < g.minne ? 'bad' : ''}">${m.ledigt_procent} % <small>ledigt av ${m.total_gb} GB</small></div>` : ''}
+            ${n.upptid !== null ? kv('Igång sedan omstart', since(n.upptid)) : ''}
+            ${data.senast_matt ? kv('Senast mätt', esc(data.senast_matt.slice(11, 16))) : ''}</section>`;
+
+        const rows = data.manader.map(r => {
+            const [y, mo] = r.manad.split('-');
+            return `<tr><td>${MONTHS[Number(mo) - 1]} ${y}</td><td>${r.batteri_halsa != null ? r.batteri_halsa + ' %' : '–'}</td>
+                <td>${dash(r.cykler)}</td><td>${r.cpu_max != null ? Math.round(r.cpu_max) + ' °C' : '–'}</td><td>${r.disk_max != null ? r.disk_max + ' %' : '–'}</td></tr>`;
+        }).join('');
+        const history = `<section class="card wide"><h2>Historik per månad</h2>${rows
+            ? `<table><tr><th>Månad</th><th>Batteriet rymmer</th><th>Cykler</th><th>Varmast</th><th>Disken som mest</th></tr>${rows}</table>`
+            : '<div class="empty">Ingen historik än. En rad sparas varje timme.</div>'}</section>`;
+
+        document.getElementById('grid').innerHTML = heat + bat + disk + mem + history;
+        document.getElementById('note').textContent =
+            `Notis när processorn är över ${g.cpu} °C, servern går på batteri, batteriet rymmer under ${g.batteri} % av nytt, ` +
+            `disken är över ${g.disk} % full, minnet under ${g.minne} % ledigt, SMART varnar eller får nya fel. ` +
+            'Svullnad syns inte här: titta på batteriet en gång i månaden.';
+    }
+
+    async function load() {
+        try {
+            const res = await fetch('/api/servern', { headers: { 'X-Jarvis-Token': JARVIS_TOKEN } });
+            if (!res.ok) throw new Error(await res.text());
+            render(await res.json());
+        } catch (e) {
+            document.getElementById('lead').textContent = 'Kunde inte läsa servern.';
+        }
+    }
+
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+    setInterval(() => { if (!document.hidden) load(); }, 60 * 1000);
+    load();
+</script>
+</body>
+</html>
